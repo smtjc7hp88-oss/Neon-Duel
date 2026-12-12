@@ -484,7 +484,7 @@ function hostUpdate(dt){
  if(g.ph==='ready'){g.pt-=dt;if(g.pt<=0)g.ph='play'}
  else if(g.ph==='over'){g.pt-=dt;if(g.pt<=0){
   if(solo&&dailyRun&&dailyRun.active){finishDailyChallenge(g.w===0);g.ph='match'}
-  else if(solo){if(g.w===0){clearLvl();if(level>=MAXL)g.ph='match';else{level++;startLevel()}}else{lives--;if(lives<=0)g.ph='match';else startLevel()}}
+  else if(solo){if(g.w===0){clearLvl();if(level>=MAXL)g.ph='match';else{level++;startLevel()}}else{lives--;if(lives<=0){U.maxL=1;persist();g.ph='match'}else startLevel()}}
   else if(Math.max(...g.sc)>=WIN)g.ph='match';else newRound()}}
  if(g.ph!=='play')return;
  g.p.forEach((p,i)=>{p.fcd-=dt;for(const k of['rf','sp','tr','dm','sl','fz','pzb','acd'])p[k]=Math.max(0,p[k]-dt);
