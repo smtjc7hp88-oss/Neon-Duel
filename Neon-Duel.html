@@ -84,9 +84,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 .achievement-card span{display:block;margin-top:6px;color:#6a70a0;font-size:10px}
 .achievement-card.unlocked span{color:#3dff8a}
 #menu .row3 #bupdates{font-size:9px;letter-spacing:.1px;padding:8px 4px;white-space:nowrap}
-.update-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.update-heading h2{margin:0;text-align:left}
-.update-heading button{padding:7px 9px;font-size:10px;letter-spacing:.5px;white-space:nowrap}
+.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.panel-heading h2{margin:0;text-align:left}
+.panel-heading button{padding:7px 9px;font-size:10px;letter-spacing:.5px;white-space:nowrap}
 #updateEntries{display:flex;flex-direction:column;gap:8px;text-align:left}
 .update-entry{padding:10px;background:#090914;border:1px solid #2b2b5a;border-radius:5px}
 .update-entry summary{cursor:pointer;color:var(--c);font-size:13px;font-weight:700;line-height:1.4}
@@ -162,12 +162,12 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
     </section>
     <section class="mcol">
       <h4 class="sec">Play online</h4>
+      <button id="back" class="sm" hidden>Cancel</button>
       <button id="bh">Host game</button>
       <div class="or">or join a friend</div>
       <div class="row"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false"><button id="bj" class="m">Join</button></div>
       <div id="room" hidden>Room code &mdash; share it with your opponent<b id="rc"></b></div>
       <div id="status"></div>
-      <button id="back" hidden>Cancel</button>
     </section>
   </div>
   <p class="help"><span id="modeHelp">WASD move &middot; mouse aim &middot; click shoot &middot; space ability</span> &nbsp;|&nbsp; Power-ups: Health &middot; Rapid &middot; Shield &middot; Speed &middot; Triple &middot; Power<br>Online: first to 5 round wins &nbsp;|&nbsp; Solo: 30 levels, 14 arenas, progress saved, boss every 5th</p>
@@ -179,19 +179,28 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 <div id="login" class="panel big"><h2>Who's playing?</h2><p class="hint">Saved on this device only. Your name keeps your coins, skins and level progress. PIN is optional.</p>
   <input id="ln" maxlength="12" placeholder="Name" autocomplete="off" spellcheck="false"><input id="lp" maxlength="4" type="password" inputmode="numeric" placeholder="PIN (optional)">
   <div id="lerr"></div><div class="row"><button id="lgo">Play</button><button id="lg" class="m">Guest</button></div></div>
-<div id="shop" class="panel big"><h2>Skin shop</h2><p class="hint">Earn coins by clearing solo levels and finishing online matches. <b id="shc"></b></p><div id="sg"></div><h3 class="uh">Upgrades <small>solo campaign only</small></h3><div id="ug"></div><button id="shx" class="m" style="margin-top:14px">Close</button></div>
-<div id="board" class="panel big"><h2>Leaderboard</h2><p class="hint">Players who have used this browser. Score comes from solo levels.</p><table id="bt"></table><button id="bx" class="m" style="margin-top:14px">Close</button></div>
+<div id="shop" class="panel big">
+  <div class="panel-heading"><h2>Skin shop</h2><button id="shx" class="sm" aria-label="Close shop">Back</button></div>
+  <p class="hint">Earn coins by clearing solo levels and finishing online matches. <b id="shc"></b></p><div id="sg"></div><h3 class="uh">Upgrades <small>solo campaign only</small></h3><div id="ug"></div>
+</div>
+<div id="board" class="panel big">
+  <div class="panel-heading"><h2>Leaderboard</h2><button id="bx" class="sm" aria-label="Close leaderboard">Back</button></div>
+  <p class="hint">Players who have used this browser. Score comes from solo levels.</p><table id="bt"></table>
+</div>
 <div id="devicePrompt" class="panel big"><h2>How are you playing?</h2><p class="hint">Choose your controls. You can change this later from the main menu.</p>
   <div class="row"><button id="computerMode">I'm on a computer</button><button id="mobileMode" class="m">I'm on a touchscreen</button></div>
   <p class="help">Computer: customizable keys, mouse aim, and click to fire<br>Touchscreen: left stick to move, right stick to aim and fire</p>
 </div>
-<div id="tutorial" class="panel big tutorial"><h2>How to play</h2><p class="hint">A quick pilot briefing. Use Next to go through the controls and combat basics.</p>
-  <div id="tstep"></div><div class="row" style="justify-content:space-between;align-items:center;margin-top:12px"><button id="tprev" class="m">Previous</button><span id="tcount"></span><button id="tnext">Next</button></div>
+<div id="tutorial" class="panel big tutorial">
+  <div class="panel-heading"><h2>How to play</h2><button id="tx" class="sm" aria-label="Close tutorial">Back</button></div>
+  <p class="hint">A quick pilot briefing. Use Next to go through the controls and combat basics.</p>
+  <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0"><button id="tprev" class="m">Previous</button><span id="tcount"></span><button id="tnext">Next</button></div>
+  <div id="tstep"></div>
   <h3 class="uh">Ship abilities <small>Press your ability key to activate your equipped ship ability</small></h3><div id="tab"></div>
-  <button id="tx" class="m">Back to menu</button>
 </div>
 <div id="settings" class="panel big">
-  <h2>Settings &amp; Accessibility</h2><p class="hint">Adjust controls, visual comfort, and audio levels.</p>
+  <div class="panel-heading"><h2>Settings &amp; Accessibility</h2><button id="settingsClose" class="sm" aria-label="Close settings">Back</button></div>
+  <p class="hint">Adjust controls, visual comfort, and audio levels.</p>
   <h3 class="uh">Accessibility</h3>
   <div class="setting"><label for="colorPalette">Team color palette</label><select id="colorPalette"><option value="standard">Standard</option><option value="colorblind">Colorblind-friendly · blue / orange</option></select></div>
   <label class="check-row"><input id="reduceShake" type="checkbox"> Reduce screen shake</label>
@@ -212,24 +221,21 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
   <button id="settingControls" class="sm">Choose computer or touchscreen</button>
   <div class="setting"><label for="fpsCap">Frame-rate limit</label><select id="fpsCap"><option value="0">Auto (display refresh rate)</option><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="120">120 FPS</option></select></div>
   <label class="check-row"><input id="showFps" type="checkbox"> Show FPS counter</label>
-  <button id="settingsClose" class="m">Back to menu</button>
 </div>
 <div id="bossIndex" class="panel big">
-  <h2>Boss Index</h2>
+  <div class="panel-heading"><h2>Boss Index</h2><button id="bossIndexClose" class="sm" aria-label="Close boss index">Back</button></div>
   <p class="hint">Campaign bosses appear every fifth level. Each boss uses triple fire; at half health it enters Phase II and fires a telegraphed five-shot volley.</p>
   <div id="bossEntries"></div>
-  <button id="bossIndexClose" class="m" style="margin-top:14px">Back to menu</button>
 </div>
 <div id="stats" class="panel big">
-  <h2>Achievements &amp; Stats</h2>
+  <div class="panel-heading"><h2>Achievements &amp; Stats</h2><button id="statsClose" class="sm" aria-label="Close achievements and stats">Back</button></div>
   <p class="hint">Progress is saved to this pilot profile.</p>
   <div id="statsTotals"></div>
   <h3 class="uh">Achievements</h3>
   <div id="achievementEntries"></div>
-  <button id="statsClose" class="m" style="margin-top:14px">Back to menu</button>
 </div>
 <div id="updates" class="panel big">
-  <div class="update-heading"><h2>Update History</h2><button id="updatesClose" class="sm" aria-label="Back to menu">Back</button></div>
+  <div class="panel-heading"><h2>Update History</h2><button id="updatesClose" class="sm" aria-label="Close update history">Back</button></div>
   <p class="hint">Recent changes to the game from GitHub. Click a commit title to read its summary.</p>
   <p id="updateStatus" role="status" aria-live="polite"></p>
   <div id="updateEntries"></div>
