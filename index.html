@@ -99,6 +99,13 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 #fpsReadout{position:fixed;z-index:7;top:8px;left:8px;display:none;padding:5px 8px;border:1px solid #2b2b5a;border-radius:4px;background:rgba(13,13,28,.85);color:var(--c);font:700 12px monospace;pointer-events:none}
 #backupStatus{min-height:16px;margin:-6px 0 0;color:#8890c0;font-size:11px;text-align:center}
 #backupStatus.error{color:#ff4d6d}
+#accountMode{margin:-4px 0 12px;color:#8890c0;font-size:11px;text-align:left}
+.cloud-status{min-height:18px;margin:8px 0;color:#8890c0;font-size:12px}
+.cloud-status.error{color:#ff4d6d}
+#cloudAuth input[type=email]{text-transform:none;letter-spacing:normal}
+#cloudAuth .row{margin:8px 0}
+#cloudSignOut{margin:4px 0 12px;padding:7px 10px;font-size:11px}
+.account-section{padding:8px 0 12px;border-bottom:1px solid #22224a}
 #touchControls{position:fixed;inset:0;display:none;pointer-events:none;z-index:5}
 #touchControls.visible{display:block}
 .touchPad{position:absolute;bottom:22px;width:124px;height:124px;border:2px solid rgba(0,240,255,.55);border-radius:50%;background:rgba(5,10,26,.42);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -140,6 +147,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
     <section class="mcol">
       <h4 class="sec">Pilot</h4>
       <div id="who"><span id="wn"></span><span id="wc"></span></div>
+      <p id="accountMode" role="status">Local profile · saved in this browser</p>
       <div class="row3"><button id="bsh">Shop</button><button id="blb">Leaderboard</button><button id="bsw">Switch</button></div>
       <div class="row3"><button id="backupExport" class="sm">Export save</button><button id="backupImport" class="sm">Import save</button></div>
       <input id="backupFile" type="file" accept=".json,application/json" hidden>
@@ -176,16 +184,31 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
   <div class="row"><button id="rm">Rematch</button><span id="wait">Waiting for host to start rematch…</span><button id="lv" class="m">Leave</button></div>
 </div>
 
-<div id="login" class="panel big"><h2>Who's playing?</h2><p class="hint">Saved on this device only. Your name keeps your coins, skins and level progress. PIN is optional.</p>
-  <input id="ln" maxlength="12" placeholder="Name" autocomplete="off" spellcheck="false"><input id="lp" maxlength="4" type="password" inputmode="numeric" placeholder="PIN (optional)">
-  <div id="lerr"></div><div class="row"><button id="lgo">Play</button><button id="lg" class="m">Guest</button></div></div>
+<div id="login" class="panel big">
+  <div class="panel-heading"><h2>Player profile</h2><button id="loginClose" class="sm" aria-label="Close profile">Back</button></div>
+  <p class="hint">Use a cloud account to sync your profile across devices. Local profiles remain saved in this browser.</p>
+  <div id="cloudAuth" class="account-section">
+    <h3 class="uh">Cloud account <small>sync across devices</small></h3>
+    <input id="cloudName" maxlength="12" placeholder="Public pilot name (new account)" autocomplete="nickname" spellcheck="false">
+    <input id="cloudEmail" type="email" placeholder="Email" autocomplete="email" spellcheck="false">
+    <input id="cloudPassword" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="row"><button id="cloudSignIn">Sign in</button><button id="cloudSignUp" class="m">Create account</button></div>
+    <p id="cloudAuthStatus" class="cloud-status" role="status" aria-live="polite"></p>
+    <button id="cloudSignOut" class="m" hidden>Sign out of cloud account</button>
+  </div>
+  <div id="localAuth">
+    <h3 class="uh">Local profile <small>this browser only</small></h3>
+    <input id="ln" maxlength="12" placeholder="Pilot name" autocomplete="off" spellcheck="false"><input id="lp" maxlength="4" type="password" inputmode="numeric" placeholder="PIN (optional)">
+    <div id="lerr"></div><div class="row"><button id="lgo">Play locally</button><button id="lg" class="m">Guest</button></div>
+  </div>
+</div>
 <div id="shop" class="panel big">
   <div class="panel-heading"><h2>Skin shop</h2><button id="shx" class="sm" aria-label="Close shop">Back</button></div>
   <p class="hint">Earn coins by clearing solo levels and finishing online matches. <b id="shc"></b></p><div id="sg"></div><h3 class="uh">Upgrades <small>solo campaign only</small></h3><div id="ug"></div>
 </div>
 <div id="board" class="panel big">
   <div class="panel-heading"><h2>Leaderboard</h2><button id="bx" class="sm" aria-label="Close leaderboard">Back</button></div>
-  <p class="hint">Players who have used this browser. Score comes from solo levels.</p><table id="bt"></table>
+  <p class="hint">Global scores from cloud profiles. Only pilot name and public stats are shown.</p><p id="boardStatus" class="cloud-status" role="status" aria-live="polite"></p><table id="bt"></table>
 </div>
 <div id="devicePrompt" class="panel big"><h2>How are you playing?</h2><p class="hint">Choose your controls. You can change this later from the main menu.</p>
   <div class="row"><button id="computerMode">I'm on a computer</button><button id="mobileMode" class="m">I'm on a touchscreen</button></div>
@@ -251,6 +274,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 <div id="rotateHint">Rotate to landscape for the best view</div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{
 const W=1200,H=768,CX=W/2,CY=H/2,R=14,WIN=5,TICK=1/60,COL=['#00f0ff','#ff2bd6'],DMG=15,DMG2=30;
@@ -1158,12 +1182,30 @@ function cycleMus(){
 
 /* ---------- Profiles, saving, skins ---------- */
 const DEF=['#00f0ff','#ff2bd6'],LS='neonduel.v1';
+const SUPABASE_URL='https://keffowxdmihhufqacxyp.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_jXX0T505QboWYLZk_S4AAw_g7fRIV2A';
+const cloudClient=window.supabase&&typeof window.supabase.createClient==='function'
+ ?window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
+ :null;
+let cloudUser=null,cloudProfileReady=false,cloudSaveTimer=0,cloudWriteChain=Promise.resolve(),cloudRevision=0;
+let cloudRestorePromise=Promise.resolve(),cloudInitialized=false;
 const SKINS=[{id:0,n:'Classic',c:null,s:0,p:0},{id:1,n:'Toxic',c:'#8aff3d',s:1,p:150},{id:2,n:'Solar',c:'#ffd23d',s:0,p:250},{id:3,n:'Void',c:'#a56bff',s:2,p:300},
  {id:4,n:'Inferno',c:'#ff7a1a',s:1,p:400},{id:5,n:'Frost',c:'#e8f6ff',s:2,p:500},{id:6,n:'Crimson',c:'#ff2d4d',s:3,p:650},{id:7,n:'Prism',c:'rainbow',s:3,p:1000},
  {id:8,n:'Pulse',c:'#38ffcf',s:0,p:1250},{id:9,n:'Vortex',c:'#7b61ff',s:2,p:1500},{id:10,n:'Titan',c:'#ffb38a',s:3,p:1750},{id:11,n:'Overdrive',c:'#ff4ff0',s:1,p:2000}];
 let DB={profiles:{},last:''};
 try{DB=JSON.parse(localStorage.getItem(LS))||DB}catch(e){}
-const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(DB))}catch(e){}};
+DB.profiles=DB.profiles&&typeof DB.profiles==='object'&&!Array.isArray(DB.profiles)?DB.profiles:{};
+const persistLocal=()=>{
+ try{localStorage.setItem(LS,JSON.stringify(DB))}
+ catch(error){setCloudStatus('Local save failed: '+(error instanceof Error?error.message:'storage unavailable'),true)}
+};
+const persist=()=>{
+ if(cloudUser&&cloudProfileReady&&U){
+  DB.cloudProfile={userId:cloudUser.id,profile:serializableProfile(U)};
+ }
+ persistLocal();
+ if(cloudUser&&cloudProfileReady&&U)queueCloudSave();
+};
 DB.settings=DB.settings&&typeof DB.settings==='object'?DB.settings:{};
 const DEFAULT_CONTROLS={up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',ability:'Space'};
 const controlBindings={...DEFAULT_CONTROLS};
@@ -1237,6 +1279,120 @@ function normalizeProfileProgress(p){
  }
  p.daily={claimedSlot:typeof daily.claimedSlot==='string'?daily.claimedSlot:'',records};
 }
+function makeProfile(name){
+ return{name,pin:0,coins:500,owned:[0],skin:0,maxL:1,bestL:0,bestScore:0,clears:0,wins:0,losses:0,up:{},
+  stats:{bossClears:0,abilitiesUsed:0,currentStreak:0,bestStreak:0,dailyCompletions:0},achievements:[],daily:{claimedSlot:'',records:{}}};
+}
+function serializableProfile(p){
+ normalizeProfileProgress(p);
+ return{name:p.name,coins:p.coins,owned:[...p.owned],skin:p.skin,maxL:p.maxL,bestL:p.bestL,bestScore:p.bestScore,
+  clears:p.clears,wins:p.wins,losses:p.losses,up:{...(p.up||{})},stats:{...p.stats},achievements:[...p.achievements],
+  daily:{claimedSlot:p.daily.claimedSlot,records:Object.fromEntries(Object.entries(p.daily.records).map(([key,value])=>[key,{bestMs:value.bestMs}]))}};
+}
+function profileFromCloud(row){
+ if(!row||typeof row.display_name!=='string'||!row.profile||typeof row.profile!=='object'||Array.isArray(row.profile))
+  throw new Error('The cloud profile has an invalid format.');
+ return profileFromBackup({format:'neon-duel-profile',version:1,profile:{...row.profile,name:row.display_name,pin:0}});
+}
+function setCloudStatus(message,error=false){
+ for(const id of['cloudAuthStatus']){
+  const el=$(id);if(el){el.textContent=message;el.className='cloud-status'+(error?' error':'')}
+ }
+ const accountMode=$('accountMode');
+ if(accountMode)accountMode.textContent=cloudUser?(error?'Cloud account · sync issue':cloudProfileReady?'Cloud account · synced':'Cloud account · connecting'):'Local profile · saved in this browser';
+}
+function upsertCloudProfile(userId,profile){
+ return cloudClient.from('player_profiles').upsert({
+  user_id:userId,display_name:profile.name,profile,best_score:profile.bestScore,best_level:profile.bestL,wins:profile.wins,
+  updated_at:new Date().toISOString()
+ },{onConflict:'user_id'});
+}
+async function saveCloudNow(){
+ if(!cloudClient||!cloudUser||!cloudProfileReady||!U)return;
+ const userId=cloudUser.id,profile=serializableProfile(U);
+ await cloudWriteChain.catch(()=>{});
+ if(!cloudUser||cloudUser.id!==userId||!cloudProfileReady)return;
+ const{error}=await upsertCloudProfile(userId,profile);
+ if(error)throw error;
+ setCloudStatus('Cloud profile synced.');
+}
+function queueCloudSave(){
+ if(!cloudClient||!cloudUser||!cloudProfileReady||!U)return;
+ clearTimeout(cloudSaveTimer);
+ const revision=++cloudRevision,userId=cloudUser.id;
+ cloudSaveTimer=setTimeout(()=>{
+  const profile=serializableProfile(U);
+  cloudWriteChain=cloudWriteChain.catch(()=>{}).then(async()=>{
+   if(!cloudClient||!cloudUser||cloudUser.id!==userId||!cloudProfileReady)return;
+   const{error}=await upsertCloudProfile(userId,profile);
+   if(error)throw error;
+   if(revision===cloudRevision&&cloudUser&&cloudUser.id===userId)setCloudStatus('Cloud profile synced.');
+  }).catch(error=>{
+   if(revision===cloudRevision&&cloudUser&&cloudUser.id===userId)
+    setCloudStatus('Cloud sync failed: '+(error instanceof Error?error.message:'network error'),true);
+  });
+ },600);
+}
+function cacheCloudProfile(userId,profile){
+ DB.cloudProfile={userId,profile:serializableProfile(profile)};
+ persistLocal();
+}
+function defaultProfileName(user){
+ const hint=String(user&&user.user_metadata&&user.user_metadata.display_name||$('cloudName').value||'').trim();
+ return hint.slice(0,12);
+}
+async function activateCloudAccount(user,allowLocalImport=false){
+ if(!cloudClient||!user||!user.id){setCloudStatus('Cloud sign-in is unavailable. Check the Supabase connection.',true);return false}
+ cloudUser=user;cloudProfileReady=false;clearTimeout(cloudSaveTimer);cloudRevision++;
+ $('cloudSignOut').hidden=false;setCloudStatus('Loading cloud profile…');
+ const{data,error}=await cloudClient.from('player_profiles').select('display_name,profile').eq('user_id',user.id).maybeSingle();
+ if(error){
+  const cached=DB.cloudProfile&&DB.cloudProfile.userId===user.id?DB.cloudProfile.profile:null;
+  if(cached){
+   try{
+    U=profileFromCloud({display_name:cached.name,profile:cached});
+    cloudProfileReady=true;refreshUI();setCloudStatus('Cloud unavailable; using this device’s saved copy. Sync will retry after changes.',true);
+    return true;
+   }catch(cacheError){
+    setCloudStatus('Could not read the cached profile: '+(cacheError instanceof Error?cacheError.message:'invalid data'),true);
+    return false;
+   }
+  }
+  setCloudStatus('Cloud profile could not load: '+error.message+' Run the provided Supabase SQL setup, then try again.',true);
+  return false;
+ }
+ if(data){
+  try{U=profileFromCloud(data)}
+  catch(profileError){setCloudStatus('Cloud profile could not load: '+(profileError instanceof Error?profileError.message:'invalid data'),true);return false}
+  normalizeUpgrades(U);normalizeProfileProgress(U);unlockPizzaage(U);
+  cloudProfileReady=true;cacheCloudProfile(user.id,U);refreshUI();setCloudStatus('Signed in. Cloud profile synced.');
+  return true;
+ }
+ const local=allowLocalImport&&DB.last&&DB.profiles[DB.last]?DB.profiles[DB.last]:null;
+ let name=defaultProfileName(user),profile;
+ if(local&&confirm('Import the local pilot profile "'+local.name+'" into this cloud account? Your local save will be kept. Choose Cancel to start a new cloud profile.')){
+  profile=profileFromBackup({format:'neon-duel-profile',version:1,profile:{...serializableProfile(local),name:name||local.name,pin:0}});
+  name=profile.name;
+ }else{
+  if(!name){setCloudStatus('Enter a public pilot name, then sign in again to create your cloud profile.',true);return false}
+  profile=makeProfile(name);normalizeUpgrades(profile);unlockPizzaage(profile);
+ }
+ U=profile;normalizeProfileProgress(U);cloudProfileReady=true;cacheCloudProfile(user.id,U);refreshUI();
+ const{error:saveError}=await upsertCloudProfile(user.id,serializableProfile(U));
+ if(saveError){setCloudStatus('Cloud profile could not be created: '+saveError.message,true);return false}
+ setCloudStatus('Cloud profile created and synced.');
+ return true;
+}
+async function restoreCloudSession(){
+ if(!cloudClient){setCloudStatus('Supabase could not load. Local profiles still work.',true);cloudInitialized=true;return}
+ try{
+  const{data,error}=await cloudClient.auth.getSession();
+  if(error)throw error;
+  if(data.session)await activateCloudAccount(data.session.user);
+  else setCloudStatus('Sign in or create a cloud account to sync across devices.');
+ }catch(error){setCloudStatus('Cloud account could not be restored: '+(error instanceof Error?error.message:'network error'),true)}
+ finally{cloudInitialized=true}
+}
 function localPalette(team){return colorPalette==='colorblind'?(team?'#E69F00':'#56B4E9'):null}
 const skinCol=(id,d)=>{const k=SKINS[id]||SKINS[0];return k.c==='rainbow'?'hsl('+(performance.now()/12%360|0)+',100%,60%)':(k.c||d)};
 function applySkins(){for(let i=0;i<2;i++){COL[i]=colorPalette==='colorblind'?(i?'#E69F00':'#56B4E9'):skinCol(SK[i],DEF[i]);SH[i]=(SKINS[SK[i]]||SKINS[0]).s}}
@@ -1249,7 +1405,7 @@ function login(name,pin){
  name=name.trim().slice(0,12);if(!name)return 'Enter a name.';
  let p=DB.profiles[name];
  if(p){if(p.pin&&hash(pin||'')!==p.pin)return 'Wrong PIN.'}
- else p=DB.profiles[name]={name,pin:pin?hash(pin):0,coins:500,owned:[0],skin:0,maxL:1,bestL:0,bestScore:0,clears:0,wins:0,losses:0};
+ else p=DB.profiles[name]=makeProfile(name);
  p.owned=Array.isArray(p.owned)?p.owned.filter(id=>SKINS[id]):[0];
  if(!p.owned.includes(0))p.owned.unshift(0);
  p.skin=SKINS[p.skin]?p.skin:0;if(!p.owned.includes(p.skin))p.skin=0;
@@ -1263,6 +1419,7 @@ function refreshUI(){
  $('wn').textContent=U.name;$('wc').textContent='◆ '+U.coins;
  $('bs').textContent=U.maxL>1?'Solo campaign — Level '+U.maxL:'Solo campaign';
  $('bn').style.display=U.maxL>1?'':'none';
+ $('accountMode').textContent=cloudUser?'Cloud account · profile syncing':'Local profile · saved in this browser';
  refreshDailyInfo();
 }
 function formatTime(ms){
@@ -1655,14 +1812,87 @@ function openShop(){
 }
 function openBoard(){
  const t=$('bt');t.textContent='';
- const rows=Object.values(DB.profiles).sort((a,b)=>b.bestScore-a.bestScore||b.bestL-a.bestL);
- [['#','Player','Best score','Best level','Wins']].concat(rows.map((p,i)=>[i+1,p.name,p.bestScore,p.bestL,p.wins])).forEach((r,i)=>{
-  const tr=document.createElement('tr');if(i&&U&&r[1]===U.name)tr.className='me';
-  r.forEach(v=>{const c=document.createElement(i?'td':'th');c.textContent=v;tr.appendChild(c)});t.appendChild(tr);
- });
+ const header=document.createElement('tr');
+ ['#','Player','Best score','Best level','Wins'].forEach(value=>{const cell=document.createElement('th');cell.textContent=value;header.appendChild(cell)});
+ t.appendChild(header);$('boardStatus').textContent='Loading global leaderboard…';$('boardStatus').className='cloud-status';
  panel('board');
+ if(!cloudClient){$('boardStatus').textContent='Leaderboard unavailable: Supabase did not load.';$('boardStatus').className='cloud-status error';return}
+ cloudClient.rpc('get_public_leaderboard',{p_limit:50}).then(({data,error})=>{
+  if(error)throw error;
+  const rows=Array.isArray(data)?data:[];
+  rows.forEach((row,index)=>{
+   const tr=document.createElement('tr');if(U&&row.display_name===U.name)tr.className='me';
+   [index+1,row.display_name,Number(row.best_score)||0,Number(row.best_level)||0,Number(row.wins)||0].forEach(value=>{
+    const cell=document.createElement('td');cell.textContent=String(value);tr.appendChild(cell);
+   });t.appendChild(tr);
+  });
+  $('boardStatus').textContent=rows.length?'Top '+rows.length+' pilots':'No cloud profiles yet. Create an account and play to join.';
+ }).catch(error=>{
+  $('boardStatus').textContent='Leaderboard unavailable: '+(error instanceof Error?error.message:'network error')+'. Check the Supabase SQL setup.';
+  $('boardStatus').className='cloud-status error';
+ });
 }
-function doLogin(guest){
+function setCloudFormBusy(busy){
+ $('cloudSignIn').disabled=busy;$('cloudSignUp').disabled=busy;
+}
+async function signInCloud(){
+ if(!cloudClient){setCloudStatus('Supabase did not load. Local profiles still work.',true);return}
+ await cloudRestorePromise;
+ const email=$('cloudEmail').value.trim().toLowerCase(),password=$('cloudPassword').value;
+ if(!email||!password){setCloudStatus('Enter your email and password.',true);return}
+ setCloudFormBusy(true);setCloudStatus('Signing in…');
+ try{
+  if(cloudUser&&cloudProfileReady){if(cloudSaveTimer)clearTimeout(cloudSaveTimer);cloudSaveTimer=0;await saveCloudNow()}
+  const{data,error}=await cloudClient.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  if(!data.user)throw new Error('Supabase returned no signed-in user.');
+  if(await activateCloudAccount(data.user,true)){$('cloudPassword').value='';panel('menu')}
+ }catch(error){setCloudStatus('Sign-in failed: '+(error instanceof Error?error.message:'unknown error'),true)}
+ finally{setCloudFormBusy(false)}
+}
+async function signUpCloud(){
+ if(!cloudClient){setCloudStatus('Supabase did not load. Local profiles still work.',true);return}
+ await cloudRestorePromise;
+ const name=$('cloudName').value.trim().slice(0,12),email=$('cloudEmail').value.trim().toLowerCase(),password=$('cloudPassword').value;
+ if(!name){setCloudStatus('Choose a public pilot name (12 characters max).',true);return}
+ if(!email||!password){setCloudStatus('Enter your email and password.',true);return}
+ setCloudFormBusy(true);setCloudStatus('Creating account…');
+ try{
+  if(cloudUser&&cloudProfileReady){if(cloudSaveTimer)clearTimeout(cloudSaveTimer);cloudSaveTimer=0;await saveCloudNow()}
+  const{data,error}=await cloudClient.auth.signUp({
+   email,password,
+   options:{data:{display_name:name},emailRedirectTo:new URL('.',window.location.href).href}
+  });
+  if(error)throw error;
+  if(data.session&&data.user){
+   if(await activateCloudAccount(data.user,true)){$('cloudPassword').value='';panel('menu')}
+  }else{$('cloudPassword').value='';setCloudStatus('Account created. Check your email to confirm it, then sign in here.')}
+ }catch(error){setCloudStatus('Account creation failed: '+(error instanceof Error?error.message:'unknown error'),true)}
+ finally{setCloudFormBusy(false)}
+}
+async function signOutCloud(){
+ if(!cloudClient){setCloudStatus('Supabase did not load.',true);return}
+ try{
+  if(cloudSaveTimer)clearTimeout(cloudSaveTimer);
+  cloudSaveTimer=0;await saveCloudNow();
+  const{error}=await cloudClient.auth.signOut();if(error)throw error;
+  clearTimeout(cloudSaveTimer);cloudRevision++;cloudUser=null;cloudProfileReady=false;U=null;
+  $('cloudSignOut').hidden=true;setCloudStatus('Signed out. Cloud data remains saved to your account.');
+  $('wn').textContent='';$('wc').textContent='';$('accountMode').textContent='Local profile · saved in this browser';
+  panel('login');
+ }catch(error){setCloudStatus('Sign-out failed: '+(error instanceof Error?error.message:'unknown error'),true)}
+}
+async function doLogin(guest){
+ if(!cloudInitialized)await cloudRestorePromise;
+ if(cloudUser&&cloudClient){
+  try{
+   if(cloudSaveTimer)clearTimeout(cloudSaveTimer);
+   cloudSaveTimer=0;await saveCloudNow();
+   const{error}=await cloudClient.auth.signOut();if(error)throw error;
+   clearTimeout(cloudSaveTimer);cloudRevision++;cloudUser=null;cloudProfileReady=false;
+   $('cloudSignOut').hidden=true;
+  }catch(error){$('lerr').textContent='Could not sign out of cloud account: '+(error instanceof Error?error.message:'unknown error');return}
+ }
  const e=guest?login('Guest',''):login($('ln').value,$('lp').value);
  $('lerr').textContent=e;if(e)return;
  $('lp').value='';refreshUI();panel('menu');
@@ -1730,6 +1960,10 @@ $('settingsClose').onclick=()=>panel('menu');
 $('bossIndexClose').onclick=()=>panel('menu');
 $('statsClose').onclick=()=>panel('menu');
 $('updatesClose').onclick=()=>panel('menu');
+$('loginClose').onclick=()=>panel(U?'menu':'devicePrompt');
+$('cloudSignIn').onclick=signInCloud;
+$('cloudSignUp').onclick=signUpCloud;
+$('cloudSignOut').onclick=signOutCloud;
 $('settingControls').onclick=()=>panel('devicePrompt');
 $('bdaily').onclick=startDaily;
 $('sensitivity').oninput=()=>{
@@ -1789,7 +2023,7 @@ $('backupFile').addEventListener('change',async e=>{
    DB.last=previousLast;
    throw new Error('Could not save the imported profile: '+(error instanceof Error?error.message:'unknown storage error'));
   }
-  U=profile;refreshUI();backupStatus('Imported profile "'+profile.name+'".');
+  U=profile;refreshUI();persist();backupStatus('Imported profile "'+profile.name+'".');
  }catch(error){
   backupStatus('Import failed: '+(error instanceof Error?error.message:'unknown error'),true);
  }finally{input.value=''}
@@ -1811,6 +2045,7 @@ if(DB.last&&DB.profiles[DB.last]){
 }else panel('login');
 mobileMode=DB.controlMode==='touch';updateControlLabel();
 panel('devicePrompt');
+cloudRestorePromise=restoreCloudSession();
 setInterval(()=>{if(U)refreshDailyInfo()},1000);
 let menuMusicPrimed=false;
 addEventListener('pointerdown',()=>{
