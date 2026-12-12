@@ -84,6 +84,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 .achievement-card span{display:block;margin-top:6px;color:#6a70a0;font-size:10px}
 .achievement-card.unlocked span{color:#3dff8a}
 #menu .row3 #bupdates{font-size:9px;letter-spacing:.1px;padding:8px 4px;white-space:nowrap}
+#musicCredit{margin:0;color:#8890c0;font-size:10px;text-align:center}
+#musicCredit a{color:var(--m)}
+#musicStatus{margin:0;color:#ff4d6d;font-size:11px;text-align:center}
 .panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .panel-heading h2{margin:0;text-align:left}
 .panel-heading button{padding:7px 9px;font-size:10px;letter-spacing:.5px;white-space:nowrap}
@@ -163,6 +166,7 @@ html.touch-game-active #wrap,html.touch-game-active #c,html.touch-game-active #t
       <button id="bstats" class="sm">Achievements &amp; stats</button>
       <h4 class="sec">Settings</h4>
       <div class="row3"><button id="put">Power-ups: OFF</button><button id="mt">Music: ON</button></div>
+      <p id="musicCredit" hidden></p><p id="musicStatus" role="status" aria-live="polite" hidden></p>
       <button id="bctrl" class="sm">Choose controls</button>
       <button id="btut">How to play</button>
       <div class="row3"><button id="bsettings" class="sm">Settings</button><button id="bupdates" class="sm">Update history</button><button id="bboss" class="sm">Boss index</button></div>
@@ -278,6 +282,7 @@ html.touch-game-active #wrap,html.touch-game-active #c,html.touch-game-active #t
 </div>
 <div id="achievementToast" role="status" aria-live="polite"></div>
 <div id="fpsReadout" aria-live="off"></div>
+<audio id="musicAudio" preload="none" hidden></audio>
 <div id="touchControls">
   <div id="movePad" class="touchPad" aria-label="Move joystick"><span class="touchKnob"></span></div>
   <div id="aimPad" class="touchPad" aria-label="Aim and fire joystick"><span class="touchKnob"></span></div>
@@ -1130,14 +1135,12 @@ function loop(now){
  if(inGame)loopRaf=requestAnimationFrame(loop);else drawIdleFrame();
 }
 
-/* ---------- Neon music (synthesized) ---------- */
+/* ---------- Music ---------- */
 const TRACKS=[
  {name:'Neon Pulse',bpm:118,chords:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],bass:[45,41,36,43],arp:[0,1,2,1,2,1,0,1,2,1,2,0,1,2,1,2]},
- {name:'Laser Rush',bpm:132,chords:[[60,63,67],[55,58,62],[57,60,64],[48,55,63]],bass:[36,31,33,24],arp:[0,2,1,2,0,1,2,1,0,2,1,2,2,1,0,1]},
- {name:'Dark Circuit',bpm:104,chords:[[45,48,51],[41,44,48],[46,50,53],[43,46,50]],bass:[33,29,34,31],arp:[0,0,1,2,0,1,2,2,1,0,2,1,0,2,1,2]},
- {name:'Turbo Synthwave',bpm:150,chords:[[48,51,55],[53,56,60],[55,58,62],[43,47,50]],bass:[36,41,34,31],arp:[0,2,1,2,0,1,2,1,0,2,1,0,2,1,2,0],energy:true,lead:'sawtooth',pad:'sawtooth'},
- {name:'Voltage Rush',bpm:158,chords:[[57,60,64],[53,57,60],[48,52,55],[50,53,57]],bass:[45,41,36,38],arp:[0,1,2,1,2,0,1,2,0,2,1,2,1,0,2,1],energy:true,lead:'square',pad:'triangle'},
- {name:'Cyber Chase',bpm:164,chords:[[50,53,57],[46,50,53],[48,52,55],[43,46,50]],bass:[38,34,36,31],arp:[0,2,0,1,2,1,0,2,1,0,2,1,2,0,1,2],energy:true,lead:'sawtooth',pad:'square'}
+ {name:'Edm - AtlasAudio',artist:'AtlasAudio',page:'https://pixabay.com/music/electronic-edm-606245/',src:'https://cdn.pixabay.com/audio/2026/09/18/audio_85f13f72bd.mp3'},
+ {name:'EDM - EDM Music - JonasBlakewood',artist:'JonasBlakewood',page:'https://pixabay.com/music/synthwave-edm-edm-music-350632/',src:'https://cdn.pixabay.com/audio/2025/05/28/audio_4ec1cd158d.mp3'},
+ {name:'Forever - diogodasilvasimoes',artist:'diogodasilvasimoes',page:'https://pixabay.com/music/edm-forever-edm-trance-vibes-489439/',src:'https://cdn.pixabay.com/audio/2026/02/22/audio_c172123b81.mp3'}
 ];
 let mTrack=0;
 const track=()=>TRACKS[mTrack]||TRACKS[0],trackSps=()=>60/(track().bpm)/4,mf=n=>440*Math.pow(2,(n-69)/12);
@@ -1169,7 +1172,20 @@ function mPlay(st,t){
 }
 function mSched(){while(mNext<AC.currentTime+.4){mPlay(mStep,mNext);mNext+=trackSps();mStep++}}
 function musicStart(){
- if(!musOn||mTimer)return;
+ if(!musOn)return;
+ const selected=track();
+ if(selected.src){
+  const audio=$('musicAudio');$('musicStatus').textContent='';$('musicStatus').hidden=true;
+  audio.loop=true;audio.volume=.16*musicVolume;
+  if(audio.src!==selected.src)audio.src=selected.src;
+  const playback=audio.play();
+  if(playback&&typeof playback.catch==='function')playback.catch(error=>{
+   if(error&&error.name==='NotAllowedError')return;
+   reportMusicFailure(error);
+  });
+  return;
+ }
+ if(mTimer)return;
  const activate=()=>{
   if(!mNoise){const n=AC.sampleRate,b=AC.createBuffer(1,n,n),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;mNoise=b}
   if(!mG){mG=AC.createGain();mG.connect(AC.destination)}
@@ -1181,16 +1197,38 @@ function musicStart(){
  if(AC.state==='suspended')AC.resume().then(activate).catch(()=>{});
  else activate();
 }
-function musicStop(){clearInterval(mTimer);mTimer=0;if(mG&&AC){mG.gain.cancelScheduledValues(AC.currentTime);mG.gain.setTargetAtTime(.0001,AC.currentTime,.04)}}
-function applyMusicVolume(){if(mG&&AC){mG.gain.cancelScheduledValues(AC.currentTime);mG.gain.setTargetAtTime(.16*musicVolume,AC.currentTime,.03)}}
+function reportMusicFailure(error){
+ const status=$('musicStatus');
+ if(!status.hidden)return;
+ console.error('Could not play Pixabay track "'+track().name+'":',error||'unknown media error');
+ status.textContent='Could not load '+track().name+'. Check your internet connection.';
+ status.hidden=false;
+}
+$('musicAudio').addEventListener('error',()=>reportMusicFailure($('musicAudio').error));
+function musicStop(){
+ clearInterval(mTimer);mTimer=0;$('musicAudio').pause();
+ if(mG&&AC){mG.gain.cancelScheduledValues(AC.currentTime);mG.gain.setTargetAtTime(.0001,AC.currentTime,.04)}
+}
+function applyMusicVolume(){
+ if(mG&&AC){mG.gain.cancelScheduledValues(AC.currentTime);mG.gain.setTargetAtTime(.16*musicVolume,AC.currentTime,.03)}
+ $('musicAudio').volume=.16*musicVolume;
+}
 function applySfxVolume(){if(sfxBusGain&&AC){sfxBusGain.gain.cancelScheduledValues(AC.currentTime);sfxBusGain.gain.setTargetAtTime(sfxVolume,AC.currentTime,.03)}}
-function musicLabel(){ $('mt').textContent='Music: '+(musOn?track().name:'OFF') }
+function musicLabel(){
+ const selected=track(),credit=$('musicCredit');
+ $('mt').textContent='Music: '+(musOn?selected.name:'OFF');
+ credit.textContent='';
+ if(selected.page){
+  const link=document.createElement('a');link.href=selected.page;link.target='_blank';link.rel='noopener noreferrer';link.textContent=selected.artist+' on Pixabay';
+  credit.append('Music by ',link);credit.hidden=false;
+ }else credit.hidden=true;
+}
 function toggleMus(){musOn=!musOn;DB.mus=musOn?1:0;persist();musicLabel();musOn?musicStart():musicStop()}
 function cycleMus(){
  if(!musOn){musOn=true;mTrack=0}
  else if(mTrack<TRACKS.length-1){mTrack++}
  else{musOn=false;mTrack=0}
- DB.mus=musOn?1:0;DB.track=mTrack;persist();musicStop();musicLabel();
+ DB.mus=musOn?1:0;DB.track=mTrack;persist();musicStop();$('musicStatus').textContent='';$('musicStatus').hidden=true;musicLabel();
  if(musOn)musicStart();
 }
 
