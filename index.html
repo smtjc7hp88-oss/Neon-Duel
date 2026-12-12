@@ -108,6 +108,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 .account-section{padding:8px 0 12px;border-bottom:1px solid #22224a}
 #touchControls{position:fixed;inset:0;display:none;pointer-events:none;z-index:5}
 #touchControls.visible{display:block}
+html.touch-game-active,html.touch-game-active body{touch-action:none;overscroll-behavior:none}
+html.touch-game-active #wrap,html.touch-game-active #c,html.touch-game-active #touchControls,html.touch-game-active #rotateHint{touch-action:none}
 .touchPad{position:absolute;bottom:22px;width:124px;height:124px;border:2px solid rgba(0,240,255,.55);border-radius:50%;background:rgba(5,10,26,.42);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 #movePad{left:18px}
 #aimPad{right:18px;border-color:rgba(255,43,214,.55)}
@@ -234,6 +236,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
   <div class="setting"><label for="sfxVolume">Sound effects volume <span id="sfxVolumeValue">100%</span></label><input id="sfxVolume" type="range" min="0" max="100" step="1" value="100"></div>
   <h3 class="uh">Controls &amp; performance</h3>
   <div class="setting"><label for="sensitivity">Mouse aim sensitivity <span id="sensitivityValue">100%</span></label><input id="sensitivity" type="range" min="0.25" max="2" step="0.25" value="1"></div>
+  <h3 class="uh">Display</h3>
+  <button id="fullscreenToggle" class="sm" type="button">Enter fullscreen</button>
+  <p id="fullscreenStatus" class="cloud-status" role="status" aria-live="polite"></p>
   <h3 class="uh">Keyboard controls <small>Click a key, then press its replacement</small></h3>
   <div id="keyBindings">
     <div class="key-row"><span>Move up</span><button type="button" data-bind="up">W</button></div>
@@ -378,6 +383,7 @@ let peer,conn,isHost=false,me=0,inGame=false,G,tries=0;
 let evs=[],evId=0,lastEv=0,lastQ=0,seq=0,lastIn=0,lastShId=0,lastShT=0,shId=0,recentSh=[],lb=[],rtt=80,lastRx=0,tgt=null,lastPg=0;
 let solo=false,level=1,lives=3,B={},pv={x:0,y:0},lvT=0,runScore=0,earned=0,oppSkin=0,U=null,SK=[0,0],SH=[0,0],mobileMode=false,dailyRun=null;
 const touchMove={id:null,x:0,y:0},touchAim={id:null,x:0,y:0};
+let touchAbilityId=null;
 const mobileVec={x:0,y:0};
 let puOn=false,musOn=true,mG,mNext=0,mStep=0,mTimer=0,mNoise,abMax=1.6,rings=[],RS=[0,0],dashT=0,dashCd=0,dashDx=0,dashDy=0,shake=0,parts=[],myFcd=0;
 const keys={},mouse={x:CX,y:CY,down:false};
@@ -1678,6 +1684,31 @@ function keyLabel(code){
  const names={Space:'Space',ArrowUp:'↑',ArrowLeft:'←',ArrowDown:'↓',ArrowRight:'→',Enter:'Enter',Tab:'Tab'};
  return names[code]||code.replace(/^Key/,'').replace(/^Digit/,'');
 }
+const fullscreenActive=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement||document.webkitIsFullScreen);
+function updateFullscreenButton(message){
+ const active=fullscreenActive();
+ $('fullscreenToggle').textContent=active?'Exit fullscreen':'Enter fullscreen';
+ $('fullscreenStatus').textContent=message||(active?'Fullscreen is on.':'Fullscreen is off.');
+}
+async function toggleFullscreen(){
+ try{
+  if(fullscreenActive()){
+   const exit=document.exitFullscreen||document.webkitExitFullscreen;
+   if(!exit){updateFullscreenButton('This browser cannot exit fullscreen from the page.');return}
+   await exit.call(document);
+  }else{
+   const root=document.documentElement,request=root.requestFullscreen||root.webkitRequestFullscreen;
+   if(!request){updateFullscreenButton('Fullscreen is not supported by this browser.');return}
+   await request.call(root);
+  }
+  updateFullscreenButton();
+ }catch(error){
+  updateFullscreenButton('Fullscreen could not be changed: '+(error&&error.message?error.message:'permission denied'));
+ }
+}
+document.addEventListener('fullscreenchange',()=>updateFullscreenButton());
+document.addEventListener('webkitfullscreenchange',()=>updateFullscreenButton());
+$('fullscreenToggle').addEventListener('click',toggleFullscreen);
 function renderSettings(){
  $('colorPalette').value=colorPalette;
  $('reduceShake').checked=reducedShake;
@@ -1690,6 +1721,7 @@ function renderSettings(){
  $('fpsCap').value=String(fpsCap);
  $('showFps').checked=showFps;
  $('fpsReadout').style.display=showFps?'block':'none';
+ updateFullscreenButton();
  document.querySelectorAll('#keyBindings [data-bind]').forEach(button=>{
   const action=button.dataset.bind;
   button.textContent=bindingAction===action?'Press a key…':keyLabel(controlBindings[action]);
@@ -1711,18 +1743,31 @@ function openBossIndex(){
  panel('bossIndex');
 }
 function updateTouchControls(){
- const active=mobileMode&&inGame&&G&&G.ph!=='match';
+ const active=Boolean(mobileMode&&inGame&&G&&G.ph!=='match');
+ document.documentElement.classList.toggle('touch-game-active',active);
  const controls=$('touchControls'),wasActive=controls.classList.contains('visible');
  if(wasActive!==active)controls.classList.toggle('visible',active);
  const rotate=active&&matchMedia('(orientation: portrait)').matches;
  if($('rotateHint').classList.contains('visible')!==rotate)$('rotateHint').classList.toggle('visible',rotate);
  const ability=ABIL[U&&SKINS[U.skin]?U.skin:0].n;
  if($('abilityName').textContent!==ability)$('abilityName').textContent=ability;
- if(wasActive&&!active){
-  touchMove.id=touchAim.id=null;mobileVec.x=mobileVec.y=0;keys[' ']=false;mouse.down=false;
-  for(const id of['movePad','aimPad'])$(id).querySelector('.touchKnob').style.transform='translate(0,0)';
+ if(wasActive&&!active)resetTouchInputs();
+}
+function resetTouchInputs(){
+ const moveId=touchMove.id,aimId=touchAim.id,abilityId=touchAbilityId;
+ touchMove.id=touchAim.id=touchAbilityId=null;
+ mobileVec.x=mobileVec.y=0;keys[' ']=false;mouse.down=false;
+ for(const id of['movePad','aimPad'])$(id).querySelector('.touchKnob').style.transform='translate(0,0)';
+ for(const [id,pointerId] of[['movePad',moveId],['aimPad',aimId],['abilityBtn',abilityId]]){
+  const element=$(id);
+  if(pointerId!==null&&element.hasPointerCapture&&element.hasPointerCapture(pointerId))element.releasePointerCapture(pointerId);
  }
 }
+function preventGameplayGesture(e){
+ if(mobileMode&&inGame&&G&&G.ph!=='match'&&e.cancelable)e.preventDefault();
+}
+document.addEventListener('touchmove',preventGameplayGesture,{passive:false});
+for(const name of['gesturestart','gesturechange','gestureend'])document.addEventListener(name,preventGameplayGesture,{passive:false});
 const orientationQuery=matchMedia('(orientation: portrait)');
 if(orientationQuery.addEventListener)orientationQuery.addEventListener('change',updateTouchControls);
 else orientationQuery.addListener(updateTouchControls);
@@ -1755,12 +1800,12 @@ function bindTouchStick(id,touch,aim){
 }
 bindTouchStick('movePad',touchMove,false);bindTouchStick('aimPad',touchAim,true);
 {
- const ability=$('abilityBtn');let pointerId=null;
+ const ability=$('abilityBtn');
  ability.addEventListener('pointerdown',e=>{
-  if(!mobileMode||!inGame||pointerId!==null)return;
-  e.preventDefault();pointerId=e.pointerId;ability.setPointerCapture(e.pointerId);keys[' ']=true;
+  if(!mobileMode||!inGame||touchAbilityId!==null)return;
+  e.preventDefault();touchAbilityId=e.pointerId;ability.setPointerCapture(e.pointerId);keys[' ']=true;
  });
- const end=e=>{if(e.pointerId===pointerId){pointerId=null;keys[' ']=false}};
+ const end=e=>{if(e.pointerId===touchAbilityId){touchAbilityId=null;keys[' ']=false}};
  ability.addEventListener('pointerup',end);ability.addEventListener('pointercancel',end);ability.addEventListener('lostpointercapture',end);
 }
 const UPG=[
@@ -1926,7 +1971,10 @@ addEventListener('keydown',e=>{
  if(action){keys[controlStateKey[action]]=true;if(inGame)e.preventDefault()}
 });
 addEventListener('keyup',e=>{const action=actionForCode(e.code);if(action)keys[controlStateKey[action]]=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.down=false;mobileVec.x=mobileVec.y=0;touchMove.id=touchAim.id=null});
+const clearInputState=()=>{for(const k in keys)keys[k]=false;resetTouchInputs()};
+addEventListener('blur',clearInputState);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputState()});
+addEventListener('pagehide',clearInputState);
 let lastPointer=null;
 const mp=e=>{
  const r=cv.getBoundingClientRect(),inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
