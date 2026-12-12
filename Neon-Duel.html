@@ -1187,7 +1187,7 @@ if(DB.last&&DB.profiles[DB.last]){
  perk(U);refreshUI();
 }else panel('login');
 mobileMode=DB.controlMode==='touch';updateControlLabel();
-if(DB.controlMode!=='touch'&&DB.controlMode!=='computer')panel('devicePrompt');
+panel('devicePrompt');
 let menuMusicPrimed=false;
 addEventListener('pointerdown',()=>{
  ac();
