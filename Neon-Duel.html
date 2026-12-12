@@ -974,9 +974,9 @@ const TRACKS=[
  {name:'Neon Pulse',bpm:118,chords:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],bass:[45,41,36,43],arp:[0,1,2,1,2,1,0,1,2,1,2,0,1,2,1,2]},
  {name:'Laser Rush',bpm:132,chords:[[60,63,67],[55,58,62],[57,60,64],[48,55,63]],bass:[36,31,33,24],arp:[0,2,1,2,0,1,2,1,0,2,1,2,2,1,0,1]},
  {name:'Dark Circuit',bpm:104,chords:[[45,48,51],[41,44,48],[46,50,53],[43,46,50]],bass:[33,29,34,31],arp:[0,0,1,2,0,1,2,2,1,0,2,1,0,2,1,2]},
- {name:'Pixel Drive',bpm:124,chords:[[52,55,59],[48,52,55],[50,53,57],[45,48,52]],bass:[40,36,38,33],arp:[0,2,1,2,1,0,2,1,0,1,2,0,2,1,0,1]},
- {name:'Starlight',bpm:96,chords:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],bass:[36,33,29,31],arp:[0,1,2,1,0,2,1,2,0,1,2,0,1,2,1,0]},
- {name:'Circuit Break',bpm:145,chords:[[50,53,57],[46,50,53],[48,52,55],[43,46,50]],bass:[38,34,36,31],arp:[0,2,0,1,2,1,0,2,1,0,2,1,2,0,1,2]}
+ {name:'Turbo Synthwave',bpm:150,chords:[[48,51,55],[53,56,60],[55,58,62],[43,47,50]],bass:[36,41,34,31],arp:[0,2,1,2,0,1,2,1,0,2,1,0,2,1,2,0],energy:true,lead:'sawtooth',pad:'sawtooth'},
+ {name:'Voltage Rush',bpm:158,chords:[[57,60,64],[53,57,60],[48,52,55],[50,53,57]],bass:[45,41,36,38],arp:[0,1,2,1,2,0,1,2,0,2,1,2,1,0,2,1],energy:true,lead:'square',pad:'triangle'},
+ {name:'Cyber Chase',bpm:164,chords:[[50,53,57],[46,50,53],[48,52,55],[43,46,50]],bass:[38,34,36,31],arp:[0,2,0,1,2,1,0,2,1,0,2,1,2,0,1,2],energy:true,lead:'sawtooth',pad:'square'}
 ];
 let mTrack=0;
 const track=()=>TRACKS[mTrack]||TRACKS[0],trackSps=()=>60/(track().bpm)/4,mf=n=>440*Math.pow(2,(n-69)/12);
@@ -992,16 +992,18 @@ function mnoise(t,dur,vol,hp){
  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
  s.connect(f).connect(g).connect(mG);s.start(t);s.stop(t+dur+.02);
 }
-function mkick(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);
- g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.0001,t+.25);o.connect(g).connect(mG);o.start(t);o.stop(t+.3)}
+function mkick(t,level=1){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);
+ g.gain.setValueAtTime(.9*level,t);g.gain.exponentialRampToValueAtTime(.0001,t+.25);o.connect(g).connect(mG);o.start(t);o.stop(t+.3)}
 function mPlay(st,t){
- const tr=track(),bar=(st>>4)&3,s=st&15,ch=tr.chords[bar],sps=trackSps(),phrase=(st>>6)&1,arp=tr.arp[(s+(phrase?4:0))&15];
- if(s%4===0)mkick(t);
- if(s===4||s===12){mnoise(t,.16,.4,1500);mnote('triangle',190,t,.1,.2,1200)}
- if(s%2===0)mnoise(t,s%4===2?.12:.04,s%4===2?.14:.08,7000);
- if(s%2===0)mnote('sawtooth',mf(tr.bass[bar]+(s===6||s===14?12:0)),t,sps*1.8,.55,420);
- mnote('square',mf(ch[arp]+(bar===3&&s>7?24:12)+(phrase&&s%8===7?12:0)),t,sps*1.5,.11,2600);
- if(s===0)ch.forEach(n=>{mnote('sawtooth',mf(n),t,sps*15,.07,900,.5);mnote('sawtooth',mf(n)*1.006,t,sps*15,.05,900,.5)});
+ const tr=track(),bar=(st>>4)&3,s=st&15,ch=tr.chords[bar],sps=trackSps(),phrase=(st>>6)&1,arp=tr.arp[(s+(phrase?4:0))&15],energy=!!tr.energy;
+ if(s%4===0)mkick(t,energy?1.25:1);
+ if(energy&&(s===10||s===14))mkick(t,.5);
+ if(s===4||s===12){mnoise(t,.16,energy?.5:.4,1500);mnote(energy?'sawtooth':'triangle',190,t,.1,energy?.27:.2,energy?1800:1200)}
+ if(s%2===0||energy&&s%4===3)mnoise(t,energy?.045:s%4===2?.12:.04,energy?.1:s%4===2?.14:.08,energy?8500:7000);
+ if(s%2===0||energy&&(s===7||s===15))mnote('sawtooth',mf(tr.bass[bar]+(s===6||s===14?12:0)+(energy&&s%4===3?12:0)),t,sps*(energy?1.05:1.8),energy?.48:.55,energy?850:420);
+ mnote(tr.lead||'square',mf(ch[arp]+(bar===3&&s>7?24:12)+(phrase&&s%8===7?12:0)),t,sps*(energy?.95:1.5),energy?.16:.11,energy?5200:2600);
+ if(s===0||energy&&s===8)ch.forEach(n=>{mnote(tr.pad||'sawtooth',mf(n),t,sps*(energy?3.5:15),energy?.065:.07,energy?1800:900,energy?.015:.5);if(!energy)mnote('sawtooth',mf(n)*1.006,t,sps*15,.05,900,.5)});
+ if(energy&&s%4===2)mnote('triangle',mf(ch[(arp+1)%3]+24),t,sps*.65,.08,4800);
  if(phrase&&bar===3&&s===15){mnoise(t,.08,.12,4500);mnote('triangle',mf(ch[1]+24),t,sps*2,.09,3200)}
 }
 function mSched(){while(mNext<AC.currentTime+.4){mPlay(mStep,mNext);mNext+=trackSps();mStep++}}
