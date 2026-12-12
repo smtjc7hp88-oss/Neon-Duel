@@ -57,6 +57,21 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 #tab b{display:block;color:#dff}
 #devicePrompt .row{justify-content:center;flex-wrap:wrap}
 #devicePrompt .row button{flex:1 1 180px;padding:10px 12px;letter-spacing:1px}
+#settings .setting{margin:14px 0;text-align:left}
+#settings .setting label{display:flex;justify-content:space-between;align-items:center;color:#c3c9e8;font-weight:700}
+#settings input[type=range]{appearance:auto;display:block;width:100%;height:24px;margin:6px 0;padding:0;border:0;border-radius:0;background:transparent;font:inherit;letter-spacing:normal;text-transform:none;accent-color:var(--c)}
+#settings select{width:100%;margin-top:7px;padding:8px;color:#dff;background:#090914;border:1px solid #2b2b5a;border-radius:5px;font:inherit}
+#settings .key-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #22224a;color:#c3c9e8;text-align:left}
+#settings .key-row button{min-width:100px;padding:6px 10px;font-size:12px}
+#settings .check-row{display:flex;align-items:center;gap:8px;margin:12px 0;color:#c3c9e8;text-align:left}
+#settings input[type=checkbox]{appearance:auto;flex:none;width:18px;height:18px;margin:0;padding:0;border:0;border-radius:3px;background:transparent;accent-color:var(--c)}
+#bindingStatus{min-height:18px;color:#8890c0;font-size:12px}
+#bossEntries{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;text-align:left}
+.boss-card{padding:12px;background:#090914;border:1px solid #2b2b5a;border-left:3px solid var(--m);border-radius:5px}
+.boss-card h3{margin:0 0 6px;color:var(--m);font-size:15px}
+.boss-card p{margin:4px 0;color:#8890c0;font-size:12px;line-height:1.5}
+.boss-card .boss-status{color:var(--c);font-weight:700}
+#fpsReadout{position:fixed;z-index:7;top:8px;left:8px;display:none;padding:5px 8px;border:1px solid #2b2b5a;border-radius:4px;background:rgba(13,13,28,.85);color:var(--c);font:700 12px monospace;pointer-events:none}
 #touchControls{position:fixed;inset:0;display:none;pointer-events:none;z-index:5}
 #touchControls.visible{display:block}
 .touchPad{position:absolute;bottom:22px;width:124px;height:124px;border:2px solid rgba(0,240,255,.55);border-radius:50%;background:rgba(5,10,26,.42);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -103,6 +118,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
       <div class="row3"><button id="put">Power-ups: OFF</button><button id="mt">Music: ON</button></div>
       <button id="bctrl" class="sm">Choose controls</button>
       <button id="btut">How to play</button>
+      <div class="row3"><button id="bsettings" class="sm">Settings</button><button id="bboss" class="sm">Boss index</button></div>
     </section>
     <section class="mcol">
       <h4 class="sec">Play offline</h4>
@@ -134,13 +150,37 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 <div id="board" class="panel big"><h2>Leaderboard</h2><p class="hint">Players who have used this browser. Score comes from solo levels.</p><table id="bt"></table><button id="bx" class="m" style="margin-top:14px">Close</button></div>
 <div id="devicePrompt" class="panel big"><h2>How are you playing?</h2><p class="hint">Choose your controls. You can change this later from the main menu.</p>
   <div class="row"><button id="computerMode">I'm on a computer</button><button id="mobileMode" class="m">I'm on a touchscreen</button></div>
-  <p class="help">Computer: WASD, mouse, click, and SPACE<br>Touchscreen: left stick to move, right stick to aim and fire</p>
+  <p class="help">Computer: customizable keys, mouse aim, and click to fire<br>Touchscreen: left stick to move, right stick to aim and fire</p>
 </div>
 <div id="tutorial" class="panel big tutorial"><h2>How to play</h2><p class="hint">A quick pilot briefing. Use Next to go through the controls and combat basics.</p>
   <div id="tstep"></div><div class="row" style="justify-content:space-between;align-items:center;margin-top:12px"><button id="tprev" class="m">Previous</button><span id="tcount"></span><button id="tnext">Next</button></div>
-  <h3 class="uh">Ship abilities <small>Press SPACE to activate your equipped ship ability</small></h3><div id="tab"></div>
+  <h3 class="uh">Ship abilities <small>Press your ability key to activate your equipped ship ability</small></h3><div id="tab"></div>
   <button id="tx" class="m">Back to menu</button>
 </div>
+<div id="settings" class="panel big">
+  <h2>Settings</h2><p class="hint">Adjust aiming, keyboard bindings, and performance.</p>
+  <div class="setting"><label for="sensitivity">Mouse aim sensitivity <span id="sensitivityValue">100%</span></label><input id="sensitivity" type="range" min="0.25" max="2" step="0.25" value="1"></div>
+  <h3 class="uh">Keyboard controls <small>Click a key, then press its replacement</small></h3>
+  <div id="keyBindings">
+    <div class="key-row"><span>Move up</span><button type="button" data-bind="up">W</button></div>
+    <div class="key-row"><span>Move left</span><button type="button" data-bind="left">A</button></div>
+    <div class="key-row"><span>Move down</span><button type="button" data-bind="down">S</button></div>
+    <div class="key-row"><span>Move right</span><button type="button" data-bind="right">D</button></div>
+    <div class="key-row"><span>Activate ability</span><button type="button" data-bind="ability">Space</button></div>
+  </div>
+  <p id="bindingStatus">Movement and ability keys can be customized; aim and fire stay on mouse.</p>
+  <button id="settingControls" class="sm">Choose computer or touchscreen</button>
+  <div class="setting"><label for="fpsCap">Frame-rate limit</label><select id="fpsCap"><option value="0">Auto (display refresh rate)</option><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="120">120 FPS</option></select></div>
+  <label class="check-row"><input id="showFps" type="checkbox"> Show FPS counter</label>
+  <button id="settingsClose" class="m">Back to menu</button>
+</div>
+<div id="bossIndex" class="panel big">
+  <h2>Boss Index</h2>
+  <p class="hint">Campaign bosses appear every fifth level. Each boss uses triple fire; later bosses gain extra defenses and movement skills.</p>
+  <div id="bossEntries"></div>
+  <button id="bossIndexClose" class="m" style="margin-top:14px">Back to menu</button>
+</div>
+<div id="fpsReadout" aria-live="off"></div>
 <div id="touchControls">
   <div id="movePad" class="touchPad" aria-label="Move joystick"><span class="touchKnob"></span></div>
   <div id="aimPad" class="touchPad" aria-label="Aim and fire joystick"><span class="touchKnob"></span></div>
@@ -642,7 +682,7 @@ function qRender(){
  text((q.mode==='1v2'?'1 VS 2':'2 VS 2')+' · FIRST TO 3 · '+q.dif.n.toUpperCase(),CX,68,10,'#6a70a0');
  text('ESC TO QUIT',24,H-16,10,'#556','left');
  if(q.ph==='play')text(Math.max(0,Math.ceil(q.rt))+'s',CX,84,11,'#6a70a0');
- text('DASH  [SPACE]',CX,H-26,9,'#6a70a0');bar(CX-80,H-20,160,6,1-m0.dCd/1.6,m0.dCd>0?'#5a6a8a':m0.col);
+ text('DASH  ['+keyLabel(controlBindings.ability)+']',CX,H-26,9,'#6a70a0');bar(CX-80,H-20,160,6,1-m0.dCd/1.6,m0.dCd>0?'#5a6a8a':m0.col);
  let bt='',bs='',bc='#fff';
  if(q.ph==='ready'){bt='ROUND '+q.rd;bs=q.pt<.8?'FIGHT!':(q.mode==='1v2'?'1 VS 2':'ALLY ABILITY: '+ABIL[q.allySkin].n.toUpperCase())}
  else if(q.ph==='over'){const w=q.w===0;bt=q.w<0?'DRAW':(w?'ROUND WON':'ROUND LOST');bs=q.rt<=0?'TIME UP':'';bc=q.w<0?'#ffd23d':w?'#3dff8a':'#ff3d5a'}
@@ -739,7 +779,7 @@ function setup(c){
  c.on('error',()=>fail());
  setTimeout(()=>{if(conn===c&&!c.open)fail()},15000);
 }
-function lock(on){['bq1','bq2','bqd'].forEach(i=>$(i).disabled=on);$('put').disabled=on;['bsh','blb','bsw','bn'].forEach(i=>$(i).disabled=on);$('bs').disabled=on;$('bh').disabled=on;$('bj').disabled=on;$('code').disabled=on;$('back').hidden=!on}
+function lock(on){['bq1','bq2','bqd'].forEach(i=>$(i).disabled=on);$('put').disabled=on;['bsh','blb','bsw','bn','bsettings','bboss'].forEach(i=>$(i).disabled=on);$('bs').disabled=on;$('bh').disabled=on;$('bj').disabled=on;$('code').disabled=on;$('back').hidden=!on}
 function hostGame(){
  ac();isHost=true;me=0;lock(true);
  const AL='ABCDEFGHJKLMNPQRSTUVWXYZ';let code='';for(let i=0;i<4;i++)code+=AL[Math.random()*AL.length|0];
@@ -870,7 +910,7 @@ function render(){applySkins();
  ch.forEach((e,j)=>{const x=CX-tw/2+j*(cw+8),y=H-62;
   ctx.fillStyle='rgba(10,10,24,.8)';rr(ctx,x,y,cw,24,5);ctx.fill();ctx.strokeStyle=e[2];ctx.lineWidth=1.5;ctx.stroke();
   text(e[0],x+cw/2,y+15,10,e[2]);bar(x+6,y+19,cw-12,2,e[1],e[2])});
- text(abOf(me).n.toUpperCase()+'  [SPACE]',CX,H-26,9,'#6a70a0');bar(CX-80,H-20,160,6,1-dashCd/abMax,dashCd>0?'#5a6a8a':COL[me]);
+ text(abOf(me).n.toUpperCase()+'  ['+keyLabel(controlBindings.ability)+']',CX,H-26,9,'#6a70a0');bar(CX-80,H-20,160,6,1-dashCd/abMax,dashCd>0?'#5a6a8a':COL[me]);
  let bt='',bs='',bc='#fff';
  if(solo&&U)text('SCORE '+runScore+'   COINS +'+earned,CX,H-72,11,'#ffd23d');
  if(G.ph==='ready'){bt=(solo?(G.rd%5===0?'BOSS ':'LEVEL '):'ROUND ')+G.rd;bs=G.pt<.8?'FIGHT!':'GET READY'}
@@ -880,8 +920,16 @@ function render(){applySkins();
 }
 
 /* ---------- Main loop ---------- */
-let last=performance.now(),netT=0,endShown=false;
+let last=performance.now(),lastRender=0,netT=0,endShown=false,fpsWindowStart=performance.now(),fpsWindowFrames=0;
 function loop(now){
+ const frameInterval=fpsCap?1000/fpsCap:0;
+ if(frameInterval&&lastRender&&now-lastRender<frameInterval-.5){requestAnimationFrame(loop);return}
+ lastRender=now;
+ if(showFps&&now-fpsWindowStart>=500){
+  $('fpsReadout').textContent='FPS: '+Math.round(fpsWindowFrames*1000/(now-fpsWindowStart));
+  fpsWindowFrames=0;fpsWindowStart=now;
+ }
+ if(showFps)fpsWindowFrames++;
  const dt=Math.min(.033,(now-last)/1000);last=now;
  updateTouchControls();
  if(Q&&inGame){qUpdate(dt);qRender();requestAnimationFrame(loop);return}
@@ -968,6 +1016,15 @@ const SKINS=[{id:0,n:'Classic',c:null,s:0,p:0},{id:1,n:'Toxic',c:'#8aff3d',s:1,p
 let DB={profiles:{},last:''};
 try{DB=JSON.parse(localStorage.getItem(LS))||DB}catch(e){}
 const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(DB))}catch(e){}};
+DB.settings=DB.settings&&typeof DB.settings==='object'?DB.settings:{};
+const DEFAULT_CONTROLS={up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',ability:'Space'};
+const controlBindings={...DEFAULT_CONTROLS};
+if(DB.settings.controls&&typeof DB.settings.controls==='object'){
+ Object.keys(DEFAULT_CONTROLS).forEach(action=>{if(typeof DB.settings.controls[action]==='string')controlBindings[action]=DB.settings.controls[action]});
+}
+let sensitivity=Math.max(.25,Math.min(2,Number(DB.settings.sensitivity)||1));
+let fpsCap=[0,30,60,120].includes(Number(DB.settings.fpsCap))?Number(DB.settings.fpsCap):0;
+let showFps=DB.settings.showFps===true,bindingAction=null;
 const hash=t=>{let h=5381;for(const ch of t)h=(h*33^ch.charCodeAt(0))>>>0;return h};
 const skinCol=(id,d)=>{const k=SKINS[id]||SKINS[0];return k.c==='rainbow'?'hsl('+(performance.now()/12%360|0)+',100%,60%)':(k.c||d)};
 function applySkins(){for(let i=0;i<2;i++){COL[i]=skinCol(SK[i],DEF[i]);SH[i]=(SKINS[SK[i]]||SKINS[0]).s}}
@@ -1003,12 +1060,12 @@ function clearLvl(){
  persist();
 }
 function matchEnd(){const w=G.w===me;U[w?'wins':'losses']++;U.coins+=w?40:10;persist()}
-const panel=id=>{for(const p of['menu','login','shop','board','tutorial','devicePrompt'])$(p).style.display=p===id?(p==='menu'?'':'block'):'none'};
+const panel=id=>{if(id!=='settings')bindingAction=null;for(const p of['menu','login','shop','board','tutorial','devicePrompt','settings','bossIndex'])$(p).style.display=p===id?(p==='menu'?'':'block'):'none'};
 const TUTORIAL=[
- {title:'Move around',body:'Use W to move up, A to move left, S to move down, and D to move right. Combine keys to move diagonally. Keep moving to make yourself harder to hit.',mobileBody:'Drag the left on-screen joystick to move. Push it farther from its center to steer; release it to stop. Keep moving to make yourself harder to hit.'},
+ {title:'Move around',body:'Use the movement keys shown in Settings to move around. Combine keys to move diagonally. Keep moving to make yourself harder to hit.',mobileBody:'Drag the left on-screen joystick to move. Push it farther from its center to steer; release it to stop. Keep moving to make yourself harder to hit.'},
  {title:'Aim your ship',body:'Move the mouse over the arena to aim. Your ship always faces the pointer, so point toward an opponent before firing.',mobileBody:'Drag the right on-screen joystick in the direction you want to aim. Your ship turns toward that direction.'},
  {title:'Shoot',body:'Click and hold the left mouse button to fire. Shots travel in the direction your ship is aiming; walls block them, so use openings and cover.',mobileBody:'Keep dragging the right joystick to aim and fire. Shots travel in the direction you aim; walls block them, so use openings and cover.'},
- {title:'Activate your ability',body:'Press SPACE to use your equipped ship ability. Abilities have a cooldown shown at the bottom of the arena. Your selected skin determines which ability your ship has.',mobileBody:'Tap the Ability button to activate your equipped ship ability. Wait for its cooldown before using it again. Your selected skin determines which ability you have.'},
+ {title:'Activate your ability',body:'Press the ability key shown in Settings to use your equipped ship ability. Abilities have a cooldown shown at the bottom of the arena. Your selected skin determines which ability your ship has.',mobileBody:'Tap the Ability button to activate your equipped ship ability. Wait for its cooldown before using it again. Your selected skin determines which ability you have.'},
  {title:'Use power-ups and survive',body:'When power-ups are enabled, move over glowing drops to collect them. Health restores HP; Shield absorbs damage; Rapid improves fire rate, Speed boosts movement, Triple adds shots, and Power increases damage. In solo mode, bosses arrive every fifth level; ESC returns to the menu.'}
 ];
 let tutorialStep=0;
@@ -1021,7 +1078,7 @@ function renderTutorialStep(){
 }
 function openTutorial(){
  tutorialStep=0;renderTutorialStep();
- $('tutorial').querySelector('.uh small').textContent=mobileMode?'Tap the on-screen Ability button; cooldown appears at the bottom':'Press SPACE to activate your equipped ship ability';
+ $('tutorial').querySelector('.uh small').textContent=mobileMode?'Tap the on-screen Ability button; cooldown appears at the bottom':'Press '+keyLabel(controlBindings.ability)+' to activate your equipped ship ability';
  const abilities=$('tab');abilities.textContent='';
  SKINS.forEach((skin,i)=>{
   const card=document.createElement('div'),name=document.createElement('b');
@@ -1033,7 +1090,37 @@ function openTutorial(){
 }
 function updateControlLabel(){
  $('bctrl').textContent='Controls: '+(mobileMode?'Touchscreen':'Computer');
- $('modeHelp').textContent=mobileMode?'Touch: left stick move · right stick aim and fire · Ability button':'WASD move · mouse aim · click shoot · space ability';
+ $('modeHelp').textContent=mobileMode?'Touch: left stick move · right stick aim and fire · Ability button':keyLabel(controlBindings.up)+'/'+keyLabel(controlBindings.left)+'/'+keyLabel(controlBindings.down)+'/'+keyLabel(controlBindings.right)+' move · mouse aim · click shoot · '+keyLabel(controlBindings.ability)+' ability';
+}
+function keyLabel(code){
+ const names={Space:'Space',ArrowUp:'↑',ArrowLeft:'←',ArrowDown:'↓',ArrowRight:'→',Enter:'Enter',Tab:'Tab'};
+ return names[code]||code.replace(/^Key/,'').replace(/^Digit/,'');
+}
+function renderSettings(){
+ $('sensitivity').value=String(sensitivity);
+ $('sensitivityValue').textContent=Math.round(sensitivity*100)+'%';
+ $('fpsCap').value=String(fpsCap);
+ $('showFps').checked=showFps;
+ $('fpsReadout').style.display=showFps?'block':'none';
+ document.querySelectorAll('#keyBindings [data-bind]').forEach(button=>{
+  const action=button.dataset.bind;
+  button.textContent=bindingAction===action?'Press a key…':keyLabel(controlBindings[action]);
+ });
+}
+function openBossIndex(){
+ const entries=$('bossEntries');entries.textContent='';
+ [5,10,15,20,25,30].forEach((bossLevel,index)=>{
+  const hp=Math.min(520,Math.round((55+(bossLevel-1)*13)*1.2));
+  const shield=bossLevel>10?Math.min(60,(bossLevel-10)*6):0;
+  const cleared=U&&U.bestL>=bossLevel,unlocked=U&&U.maxL>=bossLevel;
+  const card=document.createElement('article'),title=document.createElement('h3'),stats=document.createElement('p'),traits=document.createElement('p'),status=document.createElement('p');
+  card.className='boss-card';title.textContent='Boss '+(index+1)+' · Level '+bossLevel;
+  stats.textContent='Health: '+hp+' · Shield: '+shield;
+  traits.textContent='Triple fire · Predictive aim'+(bossLevel>=10?' · Dash and dodge':'')+(bossLevel>=15?' · Shielded':'');
+  status.className='boss-status';status.textContent=cleared?'Cleared':unlocked?'Unlocked':'Locked';
+  card.append(title,stats,traits,status);entries.appendChild(card);
+ });
+ panel('bossIndex');
 }
 function updateTouchControls(){
  const active=mobileMode&&inGame&&G&&G.ph!=='match';
@@ -1146,10 +1233,41 @@ function doLogin(guest){
 }
 
 /* ---------- Input & wiring ---------- */
-addEventListener('keydown',e=>{if(e.key==='Escape'&&$('tutorial').style.display==='block'){panel('menu');return}if(e.key==='Escape'&&(solo||Q)&&inGame){toMenu('');return}const k=e.key.toLowerCase();if(k==='m'&&inGame)toggleMus();if(k.length===1&&'wasd '.includes(k)){keys[k]=true;if(inGame)e.preventDefault()}});
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+const controlStateKey={up:'w',left:'a',down:'s',right:'d',ability:' '};
+const actionForCode=code=>Object.keys(controlBindings).find(action=>controlBindings[action]===code);
+document.querySelectorAll('#keyBindings [data-bind]').forEach(button=>{
+ button.onclick=()=>{bindingAction=button.dataset.bind;$('bindingStatus').textContent='Press a key to assign; Escape cancels.';renderSettings()};
+});
+addEventListener('keydown',e=>{
+ if(bindingAction){
+  e.preventDefault();
+  if(e.code==='Escape'){bindingAction=null;$('bindingStatus').textContent='Binding cancelled.';renderSettings();return}
+  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.code==='ShiftLeft'||e.code==='ShiftRight')return;
+  if(e.code==='Enter'||e.code==='Tab'){$('bindingStatus').textContent=keyLabel(e.code)+' is reserved.';return}
+  const conflict=Object.entries(controlBindings).find(([action,code])=>action!==bindingAction&&code===e.code);
+  if(conflict){$('bindingStatus').textContent=keyLabel(e.code)+' is already assigned.';return}
+  controlBindings[bindingAction]=e.code;DB.settings.controls={...controlBindings};persist();
+  bindingAction=null;$('bindingStatus').textContent='Controls saved.';renderSettings();updateControlLabel();return;
+ }
+ if(e.target instanceof HTMLInputElement)return;
+ if(e.key==='Escape'&&$('tutorial').style.display==='block'){panel('menu');return}
+ if(e.key==='Escape'&&(solo||Q)&&inGame){toMenu('');return}
+ const action=actionForCode(e.code);
+ if(e.key.toLowerCase()==='m'&&inGame&&!action)toggleMus();
+ if(action){keys[controlStateKey[action]]=true;if(inGame)e.preventDefault()}
+});
+addEventListener('keyup',e=>{const action=actionForCode(e.code);if(action)keys[controlStateKey[action]]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.down=false;mobileVec.x=mobileVec.y=0;touchMove.id=touchAim.id=null});
-const mp=e=>{const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)*W/r.width;mouse.y=(e.clientY-r.top)*H/r.height};
+let lastPointer=null;
+const mp=e=>{
+ const r=cv.getBoundingClientRect(),inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+ if(!inside){lastPointer=null;return}
+ if(lastPointer){
+  mouse.x=Math.max(0,Math.min(W,mouse.x+(e.clientX-lastPointer.x)*W/r.width*sensitivity));
+  mouse.y=Math.max(0,Math.min(H,mouse.y+(e.clientY-lastPointer.y)*H/r.height*sensitivity));
+ }else{mouse.x=(e.clientX-r.left)*W/r.width;mouse.y=(e.clientY-r.top)*H/r.height}
+ lastPointer={x:e.clientX,y:e.clientY};
+};
 addEventListener('mousemove',mp);
 cv.addEventListener('mousedown',e=>{if(e.button===0){mp(e);mouse.down=true;ac()}});
 addEventListener('mouseup',e=>{if(e.button===0)mouse.down=false});
@@ -1166,6 +1284,20 @@ $('rm').onclick=()=>{if(Q&&Q.ph==='match'){startSquad(Q.mode);return}if(solo&&G.
 if(typeof Peer==='undefined')st('PeerJS failed to load. Check your internet connection.',true);
 $('bn').onclick=()=>{U.maxL=1;persist();startSolo()};
 $('bctrl').onclick=()=>panel('devicePrompt');
+$('bsettings').onclick=()=>{renderSettings();panel('settings')};
+$('bboss').onclick=openBossIndex;
+$('settingsClose').onclick=()=>panel('menu');
+$('bossIndexClose').onclick=()=>panel('menu');
+$('settingControls').onclick=()=>panel('devicePrompt');
+$('sensitivity').oninput=()=>{
+ sensitivity=Number($('sensitivity').value);DB.settings.sensitivity=sensitivity;
+ $('sensitivityValue').textContent=Math.round(sensitivity*100)+'%';persist();
+};
+$('fpsCap').onchange=()=>{fpsCap=Number($('fpsCap').value);DB.settings.fpsCap=fpsCap;persist()};
+$('showFps').onchange=()=>{
+ showFps=$('showFps').checked;DB.settings.showFps=showFps;fpsWindowStart=performance.now();fpsWindowFrames=0;
+ renderSettings();$('fpsReadout').textContent='FPS: --';persist();
+};
 $('computerMode').onclick=()=>selectControlMode('computer');
 $('mobileMode').onclick=()=>selectControlMode('touch');
 $('btut').onclick=openTutorial;
@@ -1182,6 +1314,7 @@ const puLbl=()=>$('put').textContent='Power-ups: '+(puOn?'ON':'OFF');
 puLbl();musicLabel();
 $('put').onclick=()=>{puOn=!puOn;DB.pu=puOn?1:0;persist();puLbl()};
 $('mt').onclick=cycleMus;
+renderSettings();
 if(DB.last&&DB.profiles[DB.last]){
  U=DB.profiles[DB.last];
  U.owned=Array.isArray(U.owned)?U.owned.filter(id=>SKINS[id]):[0];if(!U.owned.includes(0))U.owned.unshift(0);
