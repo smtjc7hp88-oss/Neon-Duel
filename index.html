@@ -72,6 +72,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 .boss-card p{margin:4px 0;color:#8890c0;font-size:12px;line-height:1.5}
 .boss-card .boss-status{color:var(--c);font-weight:700}
 #fpsReadout{position:fixed;z-index:7;top:8px;left:8px;display:none;padding:5px 8px;border:1px solid #2b2b5a;border-radius:4px;background:rgba(13,13,28,.85);color:var(--c);font:700 12px monospace;pointer-events:none}
+#backupStatus{min-height:16px;margin:-6px 0 0;color:#8890c0;font-size:11px;text-align:center}
+#backupStatus.error{color:#ff4d6d}
 #touchControls{position:fixed;inset:0;display:none;pointer-events:none;z-index:5}
 #touchControls.visible{display:block}
 .touchPad{position:absolute;bottom:22px;width:124px;height:124px;border:2px solid rgba(0,240,255,.55);border-radius:50%;background:rgba(5,10,26,.42);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -114,6 +116,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
       <h4 class="sec">Pilot</h4>
       <div id="who"><span id="wn"></span><span id="wc"></span></div>
       <div class="row3"><button id="bsh">Shop</button><button id="blb">Leaderboard</button><button id="bsw">Switch</button></div>
+      <div class="row3"><button id="backupExport" class="sm">Export save</button><button id="backupImport" class="sm">Import save</button></div>
+      <input id="backupFile" type="file" accept=".json,application/json" hidden>
+      <p id="backupStatus" role="status">Export or restore your pilot profile.</p>
       <h4 class="sec">Settings</h4>
       <div class="row3"><button id="put">Power-ups: OFF</button><button id="mt">Music: ON</button></div>
       <button id="bctrl" class="sm">Choose controls</button>
@@ -176,7 +181,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 </div>
 <div id="bossIndex" class="panel big">
   <h2>Boss Index</h2>
-  <p class="hint">Campaign bosses appear every fifth level. Each boss uses triple fire; later bosses gain extra defenses and movement skills.</p>
+  <p class="hint">Campaign bosses appear every fifth level. Each boss uses triple fire; at half health it enters Phase II and fires a telegraphed five-shot volley.</p>
   <div id="bossEntries"></div>
   <button id="bossIndexClose" class="m" style="margin-top:14px">Back to menu</button>
 </div>
@@ -453,7 +458,8 @@ function cfgBot(){
  b.mx=b.hp=Math.min(520,Math.round((55+(L-1)*13)*(boss?1.2:1)));
  b.fcd=.7;if(boss)b.tr=9999;if(L>10)b.sh=Math.min(60,(L-10)*6);
  B={L,boss,spd:Math.min(250,120+L*13-(boss?15:0)),ivl:Math.max(.17,.85-.065*L)*(boss?1.5:1),err:Math.max(.025,.4-.04*L)*(boss?1.6:1),
-  lead:L>=4,dodge:Math.min(.9,L*.1)*(boss?.7:1),dash:L>=6,react:Math.max(.07,.3-.02*L),t:0,dir:[0,0],st:1,dT:0,dCd:0,dd:[0,0],vx:0,vy:0};
+   lead:L>=4,dodge:Math.min(.9,L*.1)*(boss?.7:1),dash:L>=6,react:Math.max(.07,.3-.02*L),t:0,dir:[0,0],st:1,dT:0,dCd:0,dd:[0,0],vx:0,vy:0,
+   phase2:false,volleyCd:1.1,volleyTell:0,volleyFire:false};
 }
 function startLevel(){setLayout(lf(level));newRound();G.rd=level;G.pt=2.4;cfgBot();lvT=0;{const p=G.p[0];p.mx=p.hp=100+20*up('hp')}pv.x=G.p[0].x;pv.y=G.p[0].y}
 function botUpdate(dt){
@@ -463,6 +469,19 @@ function botUpdate(dt){
  B.vx=B.vx*.85+cl((p.x-pv.x)/dt)*.15;B.vy=B.vy*.85+cl((p.y-pv.y)/dt)*.15;pv.x=p.x;pv.y=p.y;
  B.t-=dt;B.dCd-=dt;
  const dx=p.x-b.x,dy=p.y-b.y,dist=Math.hypot(dx,dy),sight=los(b.x,b.y,p.x,p.y),ang=Math.atan2(dy,dx);
+ if(B.boss&&!B.phase2&&b.hp<=b.mx*.5){
+  B.phase2=true;B.spd=Math.min(315,B.spd*1.25);B.ivl=Math.max(.12,B.ivl*.78);B.err=Math.max(.02,B.err*.8);
+  B.volleyCd=1.1;B.t=0;B.fcd=Math.min(B.fcd,.1);shake=Math.max(shake,7);emit('flare',b.x,b.y,1);
+ }
+ if(B.boss&&B.phase2){
+  if(B.volleyTell>0){B.volleyTell-=dt;if(B.volleyTell<=0){B.volleyTell=0;B.volleyFire=true}}
+  else{
+   B.volleyCd-=dt;
+   if(B.volleyCd<=0&&sight&&dist<760){
+    B.volleyTell=.6;B.volleyCd=3.4;rings.push({x:b.x,y:b.y,c:'#ffd23d',r:150,t0:performance.now()});
+   }
+  }
+ }
  if(!freeAt(b.x+B.dir[0]*22,b.y+B.dir[1]*22))B.t=0;
  if(B.t<=0){
   B.t=B.react*(.7+Math.random()*.6);
@@ -489,6 +508,14 @@ function botUpdate(dt){
  const f=B.lead?Math.min(1,B.L/8)*dist/800:0;
  const aim=Math.atan2(p.y+B.vy*f-b.y,p.x+B.vx*f-b.x);
  b.a=aim;
+ if(B.volleyFire){
+  B.volleyFire=false;
+  for(let n=-2;n<=2;n++){
+   const a=aim+n*.18,cx=Math.cos(a),cy=Math.sin(a);
+   G.b.push({x:b.x+cx*(R+4),y:b.y+cy*(R+4),vx:cx*620,vy:cy*620,o:1,l:1.55,dm:DMG,adv:0});
+  }
+  SFX.shot();
+ }
  if(sight&&dist<720&&b.fcd<=0){b.fcd=b.rf>0?B.ivl*.35:B.ivl;fire(1,b.x,b.y,aim+(Math.random()-.5)*2*B.err,0)}
 }
 /* ---------- Squad modes: 1v2 and 2v2 vs bots (offline) ---------- */
@@ -918,6 +945,7 @@ function render(){applySkins();
  if(solo){text('LEVEL '+G.rd,CX,46,26,G.rd%5===0?'#ff4d6d':'#fff');
   for(let i=0;i<3;i++){ctx.fillStyle=i<lives?COL[0]:'#2a2a44';ctx.beginPath();ctx.arc(CX-16+i*16,60,5,0,6.283);ctx.fill()}
   text('ARENA '+(lf(G.rd)+1)+' · '+MAP_NAMES[lf(G.rd)],CX,80,10,'#8890c0');
+  if(B.boss&&B.phase2)text(B.volleyTell>0?'VOLLEY INCOMING':'BOSS PHASE II',CX,98,11,B.volleyTell>0?'#ffd23d':'#ff4d6d');
   text('ESC TO QUIT',24,H-16,10,'#556','left')}
  else{text(G.sc[me],CX-22,50,34,COL[me],'right');text(':',CX,46,26,'#445');text(G.sc[1-me],CX+22,50,34,COL[1-me],'left');
   text('FIRST TO '+WIN,CX,68,10,'#6a70a0')}
@@ -1073,6 +1101,51 @@ function refreshUI(){
  $('wn').textContent=U.name;$('wc').textContent='◆ '+U.coins;
  $('bs').textContent=U.maxL>1?'Solo campaign — Level '+U.maxL:'Solo campaign';
  $('bn').style.display=U.maxL>1?'':'none';
+}
+function backupStatus(message,error=false){
+ const status=$('backupStatus');status.textContent=message;status.className=error?'error':'';
+}
+function exportProfileBackup(){
+ if(!U){backupStatus('Log in before exporting a profile.',true);return}
+ let url='';
+ try{
+  const profile={name:U.name,pin:Number.isSafeInteger(U.pin)?U.pin:0,coins:U.coins,owned:[...U.owned],skin:U.skin,maxL:U.maxL,bestL:U.bestL,bestScore:U.bestScore,clears:Number.isSafeInteger(U.clears)?U.clears:0,wins:U.wins,losses:U.losses,up:{...(U.up||{})}};
+  const backup={format:'neon-duel-profile',version:1,profile};profileFromBackup(backup);
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  url=URL.createObjectURL(blob);
+  const link=document.createElement('a');link.href=url;
+  link.download='neon-duel-'+U.name.toLowerCase().replace(/[^a-z0-9_-]/g,'-')+'-backup.json';
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  backupStatus('Profile backup downloaded.');
+ }catch(error){
+  if(url)URL.revokeObjectURL(url);
+  backupStatus('Export failed: '+(error instanceof Error?error.message:'Unknown error'),true);
+ }
+}
+function profileFromBackup(data){
+ if(!data||data.format!=='neon-duel-profile'||data.version!==1||!data.profile||typeof data.profile!=='object'||Array.isArray(data.profile))
+  throw new Error('Choose a Neon Duel profile backup.');
+ const p=data.profile,name=typeof p.name==='string'?p.name.trim():'';
+ if(!name||name!==p.name||name.length>12)throw new Error('Backup has an invalid pilot name.');
+ const int=(key,min=0,max=Number.MAX_SAFE_INTEGER)=>{
+  const value=p[key];if(!Number.isSafeInteger(value)||value<min||value>max)throw new Error('Backup has an invalid '+key+'.');return value;
+ };
+ const pin=int('pin',0,0xffffffff),coins=int('coins');
+ if(!Array.isArray(p.owned)||!p.owned.length||p.owned.length>SKINS.length||p.owned.some(id=>!Number.isInteger(id)||!SKINS[id])||new Set(p.owned).size!==p.owned.length)
+  throw new Error('Backup has an invalid skin collection.');
+ if(!p.owned.includes(0))throw new Error('Backup is missing the default skin.');
+ const skin=int('skin',0,SKINS.length-1);
+ if(!p.owned.includes(skin))throw new Error('Backup has an unequipped skin.');
+ const maxL=int('maxL',1,MAXL),bestL=int('bestL',0,MAXL),bestScore=int('bestScore');
+ const clears=int('clears'),wins=int('wins'),losses=int('losses');
+ if(!p.up||typeof p.up!=='object'||Array.isArray(p.up))throw new Error('Backup has invalid upgrades.');
+ const up=Object.fromEntries(UPG.map(item=>[item.k,0]));
+ for(const [key,value] of Object.entries(p.up)){
+  if(!Object.prototype.hasOwnProperty.call(up,key)||!Number.isInteger(value)||value<0||value>UMAX)
+   throw new Error('Backup has an invalid upgrade level.');
+  up[key]=value;
+ }
+ return{name,pin,coins,owned:[...p.owned],skin,maxL,bestL,bestScore,clears,wins,losses,up};
 }
 function clearLvl(){
  const c=Math.round((20+level*6+(level%5===0?60:0)+(level>=MAXL?250:0))*(1+.1*(up('cr')||0)));
@@ -1335,6 +1408,30 @@ $('ln').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin(false)});$('lp
 puOn=!!DB.pu;musOn=DB.mus!==0;mTrack=Math.min(TRACKS.length-1,Math.max(0,DB.track|0));
 const puLbl=()=>$('put').textContent='Power-ups: '+(puOn?'ON':'OFF');
 puLbl();musicLabel();
+$('backupExport').onclick=exportProfileBackup;
+$('backupImport').onclick=()=>$('backupFile').click();
+$('backupFile').addEventListener('change',async e=>{
+ const input=e.currentTarget,file=input.files&&input.files[0];if(!file)return;
+ try{
+  if(file.size>262144)throw new Error('Backup file is too large.');
+  const profile=profileFromBackup(JSON.parse(await file.text()));
+  if(DB.profiles[profile.name]&&!confirm('Replace the saved profile "'+profile.name+'" with this backup?')){
+   backupStatus('Import cancelled.');return;
+  }
+  unlockPizzaage(profile);
+  const previous=DB.profiles[profile.name],previousLast=DB.last;
+  DB.profiles[profile.name]=profile;DB.last=profile.name;
+  try{localStorage.setItem(LS,JSON.stringify(DB))}
+  catch(error){
+   if(previous)DB.profiles[profile.name]=previous;else delete DB.profiles[profile.name];
+   DB.last=previousLast;
+   throw new Error('Could not save the imported profile: '+(error instanceof Error?error.message:'unknown storage error'));
+  }
+  U=profile;refreshUI();backupStatus('Imported profile "'+profile.name+'".');
+ }catch(error){
+  backupStatus('Import failed: '+(error instanceof Error?error.message:'unknown error'),true);
+ }finally{input.value=''}
+});
 $('put').onclick=()=>{puOn=!puOn;DB.pu=puOn?1:0;persist();puLbl()};
 $('mt').onclick=cycleMus;
 renderSettings();
