@@ -784,7 +784,7 @@ function qRender(){
 function startSolo(){
  ac();dailyRun=null;solo=true;isHost=true;me=0;conn=null;
  G=newState();inGame=true;parts=[];lb=[];tgt=null;evs=[];
- lastRx=performance.now();level=U.maxL;lives=3+(up('lv')||0);runScore=0;earned=0;SK[0]=U.skin;SK[1]=0;RS[0]=U.skin;RS[1]=0;musicStart();startLevel();
+ lastRx=performance.now();level=U.maxL;lives=3;runScore=0;earned=0;SK[0]=U.skin;SK[1]=0;RS[0]=U.skin;RS[1]=0;musicStart();startLevel();
  $('menu').style.display='none';
  updateTouchControls();wakeLoop();
 }
@@ -1008,7 +1008,8 @@ function render(){applySkins();
  text(solo?(G.rd%5===0?'BOSS':'BOT'):'OPP',W-24,30,13,COL[1-me],'right');bar(W-244,37,220,10,op.hp/op.mx,hpc(op.hp/op.mx*100));if(op.sh>0)bar(W-244,50,220,4,op.sh/30,PU.s);
  text(Math.max(0,op.hp),W-252,47,12,'#9aa4d0','right');
  if(solo){text('LEVEL '+G.rd,CX,46,26,G.rd%5===0?'#ff4d6d':'#fff');
-  for(let i=0;i<3;i++){ctx.fillStyle=i<lives?COL[0]:'#2a2a44';ctx.beginPath();ctx.arc(CX-16+i*16,60,5,0,6.283);ctx.fill()}
+  const maxLives=dailyRun?1:3;
+  for(let i=0;i<maxLives;i++){ctx.fillStyle=i<lives?COL[0]:'#2a2a44';ctx.beginPath();ctx.arc(CX-(maxLives-1)*8+i*16,60,5,0,6.283);ctx.fill()}
   const arenaIndex=dailyRun?dailyRun.challenge.arena:lf(G.rd);
   text('ARENA '+(arenaIndex+1)+' · '+MAP_NAMES[arenaIndex],CX,80,10,'#8890c0');
   if(dailyRun)text('DAILY MODS · '+dailyRun.challenge.modifiers.map(id=>DAILY_MODIFIERS.find(m=>m.id===id).name.toUpperCase()).join(' + '),CX,98,9,'#ffd23d');
@@ -1228,7 +1229,7 @@ function login(name,pin){
  if(!p.owned.includes(0))p.owned.unshift(0);
  p.skin=SKINS[p.skin]?p.skin:0;if(!p.owned.includes(p.skin))p.skin=0;
  p.coins=Number.isFinite(p.coins)?p.coins:0;
- p.maxL=Math.max(1,Math.min(MAXL,p.maxL||1));p.bestL=p.bestL||0;p.bestScore=p.bestScore||0;p.clears=p.clears||0;p.wins=p.wins||0;p.losses=p.losses||0;p.up=p.up||{};
+ p.maxL=Math.max(1,Math.min(MAXL,p.maxL||1));p.bestL=p.bestL||0;p.bestScore=p.bestScore||0;p.clears=p.clears||0;p.wins=p.wins||0;p.losses=p.losses||0;normalizeUpgrades(p);
  normalizeProfileProgress(p);
  unlockPizzaage(p);
  U=p;DB.last=name;checkAchievements();persist();return '';
@@ -1363,6 +1364,10 @@ function profileFromBackup(data){
  if(!p.up||typeof p.up!=='object'||Array.isArray(p.up))throw new Error('Backup has invalid upgrades.');
  const up=Object.fromEntries(UPG.map(item=>[item.k,0]));
  for(const [key,value] of Object.entries(p.up)){
+  if(key==='lv'){
+   if(!Number.isInteger(value)||value<0||value>UMAX)throw new Error('Backup has an invalid upgrade level.');
+   continue;
+  }
   if(!Object.prototype.hasOwnProperty.call(up,key)||!Number.isInteger(value)||value<0||value>UMAX)
    throw new Error('Backup has an invalid upgrade level.');
   up[key]=value;
@@ -1528,11 +1533,16 @@ const UPG=[
  {k:'dm',n:'Damage',d:'+15% bullet damage per level'},
  {k:'sp',n:'Speed',d:'+6% move speed per level'},
  {k:'hp',n:'Armor',d:'+20 max health per level'},
- {k:'lv',n:'Extra lives',d:'+1 starting life per level'},
  {k:'cr',n:'Coin boost',d:'+10% solo campaign coins per level'},
  {k:'rg',n:'Regeneration',d:'+1.5 HP/sec per level while in combat'},
  {k:'cd',n:'Ability cooldown',d:'-10% ability cooldown per level'}
 ],UMAX=5;
+function normalizeUpgrades(profile){
+ profile.up=profile.up&&typeof profile.up==='object'&&!Array.isArray(profile.up)?profile.up:{};
+ const hadLegacyLives=Object.prototype.hasOwnProperty.call(profile.up,'lv');
+ delete profile.up.lv;
+ return hadLegacyLives;
+}
 const up=k=>solo&&!dailyRun&&U&&U.up?U.up[k]|0:0;
 const upCost=n=>120*(n+1);
 function unlockPizzaage(p){
@@ -1542,7 +1552,7 @@ function unlockPizzaage(p){
  return true;
 }
 function openUpg(){
- const g=$('ug');g.textContent='';U.up=U.up||{fr:0,dm:0,sp:0,hp:0,lv:0,cr:0,rg:0,cd:0};
+ const g=$('ug');g.textContent='';normalizeUpgrades(U);
  UPG.forEach(u=>{
   const n=U.up[u.k]|0,row=document.createElement('div');row.className='u';
   const d=document.createElement('div'),t=document.createElement('b'),x=document.createElement('span'),pp=document.createElement('span');
@@ -1631,7 +1641,7 @@ $('back').onclick=()=>toMenu('');
 $('lv').onclick=()=>toMenu('You left the match.');
 $('bq1').onclick=()=>startSquad('1v2');$('bq2').onclick=()=>startSquad('2v2');
 $('bqd').onclick=()=>{DB.sqd=((DB.sqd===undefined?1:DB.sqd)+1)%3;persist();sqdLabel()};sqdLabel();
-$('rm').onclick=()=>{if(Q&&Q.ph==='match'){startSquad(Q.mode);return}if(solo&&dailyRun&&G.ph==='match'){startDaily();return}if(solo&&G.ph==='match'){level=U.maxL;lives=3+(up('lv')||0);runScore=0;earned=0;dailyRun=null;startLevel()}else if(isHost&&G.ph==='match'){G.sc=[0,0];G.rd=0;newRound()}};
+$('rm').onclick=()=>{if(Q&&Q.ph==='match'){startSquad(Q.mode);return}if(solo&&dailyRun&&G.ph==='match'){startDaily();return}if(solo&&G.ph==='match'){level=U.maxL;lives=3;runScore=0;earned=0;dailyRun=null;startLevel()}else if(isHost&&G.ph==='match'){G.sc=[0,0];G.rd=0;newRound()}};
 if(typeof Peer==='undefined')st('PeerJS failed to load. Check your internet connection.',true);
 $('bn').onclick=()=>{U.maxL=1;persist();startSolo()};
 $('bctrl').onclick=()=>panel('devicePrompt');
@@ -1712,11 +1722,12 @@ if(DB.last&&DB.profiles[DB.last]){
  U=DB.profiles[DB.last];
  U.owned=Array.isArray(U.owned)?U.owned.filter(id=>SKINS[id]):[0];if(!U.owned.includes(0))U.owned.unshift(0);
  U.skin=SKINS[U.skin]?U.skin:0;if(!U.owned.includes(U.skin))U.skin=0;
- U.coins=Number.isFinite(U.coins)?U.coins:0;U.maxL=Math.max(1,Math.min(MAXL,U.maxL||1));U.up=U.up||{};
+ U.coins=Number.isFinite(U.coins)?U.coins:0;U.maxL=Math.max(1,Math.min(MAXL,U.maxL||1));
+ const removedLegacyLives=normalizeUpgrades(U);
  U.wins=U.wins||0;U.losses=U.losses||0;U.bestL=U.bestL||0;U.bestScore=U.bestScore||0;
  normalizeProfileProgress(U);
  checkAchievements();
- if(unlockPizzaage(U))persist();
+ if(unlockPizzaage(U)||removedLegacyLives)persist();
  refreshUI();
 }else panel('login');
 mobileMode=DB.controlMode==='touch';updateControlLabel();
