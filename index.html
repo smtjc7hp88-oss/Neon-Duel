@@ -980,13 +980,13 @@ function login(name,pin){
  name=name.trim().slice(0,12);if(!name)return 'Enter a name.';
  let p=DB.profiles[name];
  if(p){if(p.pin&&hash(pin||'')!==p.pin)return 'Wrong PIN.'}
- else p=DB.profiles[name]={name,pin:pin?hash(pin):0,coins:0,owned:[0],skin:0,maxL:1,bestL:0,bestScore:0,clears:0,wins:0,losses:0};
+ else p=DB.profiles[name]={name,pin:pin?hash(pin):0,coins:500,owned:[0],skin:0,maxL:1,bestL:0,bestScore:0,clears:0,wins:0,losses:0};
  p.owned=Array.isArray(p.owned)?p.owned.filter(id=>SKINS[id]):[0];
  if(!p.owned.includes(0))p.owned.unshift(0);
  p.skin=SKINS[p.skin]?p.skin:0;if(!p.owned.includes(p.skin))p.skin=0;
  p.coins=Number.isFinite(p.coins)?p.coins:0;
  p.maxL=Math.max(1,Math.min(MAXL,p.maxL||1));p.bestL=p.bestL||0;p.bestScore=p.bestScore||0;p.clears=p.clears||0;p.wins=p.wins||0;p.losses=p.losses||0;p.up=p.up||{};
- perk(p);U=p;DB.last=name;persist();return '';
+ U=p;DB.last=name;persist();return '';
 }
 function refreshUI(){
  $('wn').textContent=U.name;$('wc').textContent='◆ '+U.coins;
@@ -1096,9 +1096,6 @@ const UPG=[
 ],UMAX=5;
 const up=k=>solo&&U&&U.up?U.up[k]|0:0;
 const upCost=n=>120*(n+1);
-function perk(p){
- if(p.name.toLowerCase()==='pizzaage'){if(!p.bonus){p.bonus=1;p.coins+=1000}if(!p.bonus2){p.bonus2=1;p.coins+=5000}if(!p.bonus3){p.bonus3=1;p.coins+=10000}persist()}
-}
 function openUpg(){
  const g=$('ug');g.textContent='';U.up=U.up||{fr:0,dm:0,sp:0,hp:0,lv:0,cr:0,rg:0,cd:0};
  UPG.forEach(u=>{
@@ -1184,7 +1181,7 @@ if(DB.last&&DB.profiles[DB.last]){
  U.skin=SKINS[U.skin]?U.skin:0;if(!U.owned.includes(U.skin))U.skin=0;
  U.coins=Number.isFinite(U.coins)?U.coins:0;U.maxL=Math.max(1,Math.min(MAXL,U.maxL||1));U.up=U.up||{};
  U.wins=U.wins||0;U.losses=U.losses||0;U.bestL=U.bestL||0;U.bestScore=U.bestScore||0;
- perk(U);refreshUI();
+ refreshUI();
 }else panel('login');
 mobileMode=DB.controlMode==='touch';updateControlLabel();
 panel('devicePrompt');
