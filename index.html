@@ -94,6 +94,10 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 .update-date{margin:7px 0 0;color:#6a70a0;font-size:10px}
 .update-summary{margin:6px 0;color:#c3c9e8;font-size:12px;line-height:1.5;white-space:pre-line}
 .update-link{color:var(--m);font-size:11px}
+.update-pagination{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px}
+.update-pagination[hidden]{display:none}
+.update-pagination button{padding:7px 10px;font-size:11px;letter-spacing:.5px}
+.update-pagination button[aria-current="page"]{background:var(--c);color:#001015;border-color:var(--c);opacity:1;cursor:default}
 #updateStatus{min-height:18px;color:#8890c0;font-size:12px}
 #achievementToast{position:fixed;z-index:8;top:18px;left:50%;transform:translateX(-50%);display:none;max-width:min(90vw,440px);padding:12px 18px;border:1px solid #3dff8a;border-radius:6px;background:rgba(9,20,20,.96);color:#dff;text-align:center;box-shadow:0 0 18px rgba(61,255,138,.25)}
 #fpsReadout{position:fixed;z-index:7;top:8px;left:8px;display:none;padding:5px 8px;border:1px solid #2b2b5a;border-radius:4px;background:rgba(13,13,28,.85);color:var(--c);font:700 12px monospace;pointer-events:none}
@@ -269,7 +273,8 @@ html.touch-game-active #wrap,html.touch-game-active #c,html.touch-game-active #t
   <p class="hint">Recent changes to the game from GitHub. Click a commit title to read its summary.</p>
   <p id="updateStatus" role="status" aria-live="polite"></p>
   <div id="updateEntries"></div>
-  <div class="row" style="justify-content:center;margin-top:12px"><button id="updatesRefresh" class="sm">Refresh</button><button id="updatesMore" class="sm" hidden>Load older</button></div>
+  <div class="row" style="justify-content:center;margin-top:12px"><button id="updatesRefresh" class="sm">Refresh</button></div>
+  <nav id="updatePagination" class="update-pagination" aria-label="Update history pages" hidden></nav>
 </div>
 <div id="achievementToast" role="status" aria-live="polite"></div>
 <div id="fpsReadout" aria-live="off"></div>
@@ -1600,7 +1605,7 @@ function clearLvl(){
 function matchEnd(){const w=G.w===me;recordMatchResult(w);U.coins+=w?40:10;persist()}
 const panel=id=>{if(id!=='settings')bindingAction=null;for(const p of['menu','login','shop','board','tutorial','devicePrompt','settings','bossIndex','stats','updates'])$(p).style.display=p===id?(p==='menu'?'':'block'):'none'};
 const UPDATE_HISTORY_URL='https://api.github.com/repos/smtjc7hp88-oss/Neon-Duel/commits';
-const UPDATE_PAGE_SIZE=30;
+const UPDATE_PAGE_SIZE=10;
 const UPDATE_SUMMARIES={
  'f908f4dfb29e49eab42509f5ffbc54fa4716e974':'Added a Settings fullscreen toggle, improved joystick recovery after focus or visibility changes, and prevented browser zoom and panning during touchscreen gameplay.',
  '779bbb65ed10f51ca04d23b543ad440c6b0b03dd':'Removed the extra-lives upgrade and capped solo campaign runs at three lives. Older saves and backups remain compatible.',
@@ -1614,7 +1619,7 @@ const UPDATE_SUMMARIES={
  '026a924df5e23585a45b2d3d1864b859dc8b0f6a':'Set new profiles to start with 500 coins.',
  '83e70eb6757abe8a61483c1f5293e6faf172a3f8':'Added the original single-file Neon Duel game and fixed its launch link.'
 };
-let updateHistoryPage=0,updateHistoryDone=false,updateHistoryLoading=false,updateHistoryLoaded=false;
+let updateHistoryPage=1,updateHistoryPages=1,updateHistoryLoading=false,updateHistoryLoaded=false;
 function appendUpdate(commit){
  const message=commit.commit.message,title=message.split(/\r?\n/,1)[0].trim()||'Untitled update';
  const body=message.split(/\r?\n/).slice(1).join('\n').replace(/^(?:Co-authored-by|Signed-off-by|Reviewed-by):.*$/gm,'').trim();
@@ -1626,28 +1631,45 @@ function appendUpdate(commit){
  link.className='update-link';link.href='https://github.com/smtjc7hp88-oss/Neon-Duel/commit/'+encodeURIComponent(commit.sha);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View commit on GitHub';
  entry.append(heading,date,description,link);$('updateEntries').appendChild(entry);
 }
-async function loadUpdateHistory(reset=false){
+function renderUpdatePagination(){
+ const nav=$('updatePagination');nav.textContent='';nav.hidden=updateHistoryPages<=1;
+ if(nav.hidden)return;
+ const addButton=(label,page,current=false,disabled=false)=>{
+  const button=document.createElement('button');button.type='button';button.className='sm';button.textContent=label;
+  if(current){button.setAttribute('aria-current','page');button.disabled=true}else button.disabled=disabled;
+  if(label==='Previous'||label==='Next')button.setAttribute('aria-label',label+' page');
+  if(!button.disabled)button.addEventListener('click',()=>loadUpdateHistory(page));
+  nav.appendChild(button);
+ };
+ addButton('Previous',updateHistoryPage-1,false,updateHistoryPage===1);
+ for(let page=1;page<=updateHistoryPages;page++)addButton(String(page),page,page===updateHistoryPage);
+ addButton('Next',updateHistoryPage+1,false,updateHistoryPage===updateHistoryPages);
+}
+function getUpdateHistoryPageCount(response,page){
+ const lastLink=(response.headers.get('Link')||'').split(',').find(link=>/rel="last"/.test(link));
+ const match=lastLink&&lastLink.match(/[?&]page=(\d+)/);
+ return match?Math.max(page,Number(match[1])):page;
+}
+async function loadUpdateHistory(page=1){
  if(updateHistoryLoading)return;
- if(reset){updateHistoryPage=0;updateHistoryDone=false;updateHistoryLoaded=false;$('updateEntries').textContent=''}
- if(updateHistoryDone)return;
  updateHistoryLoading=true;
- $('updatesRefresh').disabled=true;$('updatesMore').disabled=true;
- $('updateStatus').textContent=updateHistoryPage?'Loading older game updates…':'Loading game updates from GitHub…';
+ $('updatesRefresh').disabled=true;
+ $('updatePagination').querySelectorAll('button').forEach(button=>button.disabled=true);
+ $('updateStatus').textContent='Loading update history page '+page+'…';
  try{
-  const nextPage=updateHistoryPage+1,response=await fetch(UPDATE_HISTORY_URL+'?path=index.html&per_page='+UPDATE_PAGE_SIZE+'&page='+nextPage,{headers:{Accept:'application/vnd.github+json'}});
+  const response=await fetch(UPDATE_HISTORY_URL+'?path=index.html&per_page='+UPDATE_PAGE_SIZE+'&page='+page,{headers:{Accept:'application/vnd.github+json'}});
   if(!response.ok)throw new Error('GitHub returned HTTP '+response.status+'.');
   const commits=await response.json();if(!Array.isArray(commits))throw new Error('GitHub returned an unexpected response.');
-  if(!commits.length){updateHistoryDone=true;updateHistoryLoaded=true;$('updateStatus').textContent=updateHistoryPage?'All game updates loaded.':'No game updates were found.';$('updatesMore').hidden=true;return}
+  const pageCount=getUpdateHistoryPageCount(response,page);
+  $('updateEntries').textContent='';
   commits.forEach(commit=>{if(commit&&typeof commit.sha==='string'&&commit.commit&&typeof commit.commit.message==='string')appendUpdate(commit)});
-  updateHistoryPage=nextPage;updateHistoryLoaded=true;updateHistoryDone=commits.length<UPDATE_PAGE_SIZE;
-  $('updateStatus').textContent=$('updateEntries').children.length+' game updates loaded.';
-  $('updatesMore').hidden=updateHistoryDone;
+  updateHistoryPage=page;updateHistoryPages=pageCount;updateHistoryLoaded=true;
+  $('updateStatus').textContent=commits.length?'Page '+page+' of '+pageCount+' · '+commits.length+' updates shown.':'No game updates were found.';
  }catch(error){
   console.error('Could not load game update history:',error);
-  $('updateStatus').textContent='Could not load update history: '+(error instanceof Error?error.message:'Unknown error')+' Use Refresh to try again.';
-  $('updatesMore').hidden=updateHistoryPage===0;
+  $('updateStatus').textContent='Could not load page '+page+': '+(error instanceof Error?error.message:'Unknown error')+' Use Refresh to try again.';
  }finally{
-  updateHistoryLoading=false;$('updatesRefresh').disabled=false;$('updatesMore').disabled=false;
+  updateHistoryLoading=false;$('updatesRefresh').disabled=false;renderUpdatePagination();
  }
 }
 const TUTORIAL=[
@@ -2005,9 +2027,8 @@ $('bctrl').onclick=()=>panel('devicePrompt');
 $('bsettings').onclick=()=>{renderSettings();panel('settings')};
 $('bboss').onclick=openBossIndex;
 $('bstats').onclick=renderStats;
-$('bupdates').onclick=()=>{panel('updates');if(!updateHistoryLoaded)loadUpdateHistory()};
-$('updatesRefresh').onclick=()=>loadUpdateHistory(true);
-$('updatesMore').onclick=()=>loadUpdateHistory();
+$('bupdates').onclick=()=>{panel('updates');if(!updateHistoryLoaded)loadUpdateHistory(1)};
+$('updatesRefresh').onclick=()=>loadUpdateHistory(1);
 $('settingsClose').onclick=()=>panel('menu');
 $('bossIndexClose').onclick=()=>panel('menu');
 $('statsClose').onclick=()=>panel('menu');
