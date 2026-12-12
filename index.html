@@ -83,6 +83,15 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 .achievement-card p{margin:0;color:#8890c0;font-size:11px;line-height:1.4}
 .achievement-card span{display:block;margin-top:6px;color:#6a70a0;font-size:10px}
 .achievement-card.unlocked span{color:#3dff8a}
+#menu .row3 #bupdates{font-size:9px;letter-spacing:.1px;padding:8px 4px;white-space:nowrap}
+#updateEntries{display:flex;flex-direction:column;gap:8px;text-align:left}
+.update-entry{padding:10px;background:#090914;border:1px solid #2b2b5a;border-radius:5px}
+.update-entry summary{cursor:pointer;color:var(--c);font-size:13px;font-weight:700;line-height:1.4}
+.update-entry summary:hover{color:#fff}
+.update-date{margin:7px 0 0;color:#6a70a0;font-size:10px}
+.update-summary{margin:6px 0;color:#c3c9e8;font-size:12px;line-height:1.5;white-space:pre-line}
+.update-link{color:var(--m);font-size:11px}
+#updateStatus{min-height:18px;color:#8890c0;font-size:12px}
 #achievementToast{position:fixed;z-index:8;top:18px;left:50%;transform:translateX(-50%);display:none;max-width:min(90vw,440px);padding:12px 18px;border:1px solid #3dff8a;border-radius:6px;background:rgba(9,20,20,.96);color:#dff;text-align:center;box-shadow:0 0 18px rgba(61,255,138,.25)}
 #fpsReadout{position:fixed;z-index:7;top:8px;left:8px;display:none;padding:5px 8px;border:1px solid #2b2b5a;border-radius:4px;background:rgba(13,13,28,.85);color:var(--c);font:700 12px monospace;pointer-events:none}
 #backupStatus{min-height:16px;margin:-6px 0 0;color:#8890c0;font-size:11px;text-align:center}
@@ -137,7 +146,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
       <div class="row3"><button id="put">Power-ups: OFF</button><button id="mt">Music: ON</button></div>
       <button id="bctrl" class="sm">Choose controls</button>
       <button id="btut">How to play</button>
-      <div class="row3"><button id="bsettings" class="sm">Settings</button><button id="bboss" class="sm">Boss index</button></div>
+      <div class="row3"><button id="bsettings" class="sm">Settings</button><button id="bupdates" class="sm">Update history</button><button id="bboss" class="sm">Boss index</button></div>
     </section>
     <section class="mcol">
       <h4 class="sec">Play offline</h4>
@@ -215,6 +224,14 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
   <h3 class="uh">Achievements</h3>
   <div id="achievementEntries"></div>
   <button id="statsClose" class="m" style="margin-top:14px">Back to menu</button>
+</div>
+<div id="updates" class="panel big">
+  <h2>Update History</h2>
+  <p class="hint">Recent changes to the game from GitHub. Click a commit title to read its summary.</p>
+  <p id="updateStatus" role="status" aria-live="polite"></p>
+  <div id="updateEntries"></div>
+  <div class="row" style="justify-content:center;margin-top:12px"><button id="updatesRefresh" class="sm">Refresh</button><button id="updatesMore" class="sm" hidden>Load older</button></div>
+  <button id="updatesClose" class="m" style="margin-top:12px">Back to menu</button>
 </div>
 <div id="achievementToast" role="status" aria-live="polite"></div>
 <div id="fpsReadout" aria-live="off"></div>
@@ -1407,7 +1424,57 @@ function clearLvl(){
  persist();
 }
 function matchEnd(){const w=G.w===me;recordMatchResult(w);U.coins+=w?40:10;persist()}
-const panel=id=>{if(id!=='settings')bindingAction=null;for(const p of['menu','login','shop','board','tutorial','devicePrompt','settings','bossIndex','stats'])$(p).style.display=p===id?(p==='menu'?'':'block'):'none'};
+const panel=id=>{if(id!=='settings')bindingAction=null;for(const p of['menu','login','shop','board','tutorial','devicePrompt','settings','bossIndex','stats','updates'])$(p).style.display=p===id?(p==='menu'?'':'block'):'none'};
+const UPDATE_HISTORY_URL='https://api.github.com/repos/smtjc7hp88-oss/Neon-Duel/commits';
+const UPDATE_PAGE_SIZE=30;
+const UPDATE_SUMMARIES={
+ '779bbb65ed10f51ca04d23b543ad440c6b0b03dd':'Removed the extra-lives upgrade and capped solo campaign runs at three lives. Older saves and backups remain compatible.',
+ '00176423bb25dc4213c54f2a52571fbee2f7ca41':'Improved browser performance by stopping animation frames while idle and reducing particle and ring array churn.',
+ 'e81580ef7ab006c1ff5b2ea920f291e5d9cb9942':'Added deterministic daily challenges with 12-hour device-timezone resets, rewards and best times, plus achievements and accessibility settings.',
+ 'ca231e887820a4b5c25bc6c7e635a64d92f2190a':'Added multi-phase campaign bosses and profile save export/import.',
+ 'a06be32d77126c793dc72d26216b96df239d8c39':'Updated the synthesized soundtrack with new tracks and a music-cycling control.',
+ '50c589ade87689795e2fb1e5b0d821fcdd7e4d6b':'Made squad matches more varied by randomizing the bots’ abilities between rounds.',
+ '062a413c43d3440fd4a05125fed64a847580dcd8':'Added campaign bosses and customizable keyboard controls.',
+ '00892a7b998ab8857f8baab2424eae598269c6be':'Unlocked all ship skins and maximum upgrades for the Pizzaage profile.',
+ '026a924df5e23585a45b2d3d1864b859dc8b0f6a':'Set new profiles to start with 500 coins.',
+ '83e70eb6757abe8a61483c1f5293e6faf172a3f8':'Added the original single-file Neon Duel game and fixed its launch link.'
+};
+let updateHistoryPage=0,updateHistoryDone=false,updateHistoryLoading=false,updateHistoryLoaded=false;
+function appendUpdate(commit){
+ const message=commit.commit.message,title=message.split(/\r?\n/,1)[0].trim()||'Untitled update';
+ const body=message.split(/\r?\n/).slice(1).join('\n').replace(/^(?:Co-authored-by|Signed-off-by|Reviewed-by):.*$/gm,'').trim();
+ const entry=document.createElement('details'),heading=document.createElement('summary'),date=document.createElement('p'),description=document.createElement('p'),link=document.createElement('a');
+ entry.className='update-entry';heading.textContent=title;
+ const commitDate=new Date(commit.commit.author?.date||commit.commit.committer?.date||'');
+ date.className='update-date';date.textContent=Number.isNaN(commitDate.getTime())?'Date unavailable':new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(commitDate);
+ description.className='update-summary';description.textContent=UPDATE_SUMMARIES[commit.sha]||body||'No summary was included with this commit.';
+ link.className='update-link';link.href='https://github.com/smtjc7hp88-oss/Neon-Duel/commit/'+encodeURIComponent(commit.sha);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View commit on GitHub';
+ entry.append(heading,date,description,link);$('updateEntries').appendChild(entry);
+}
+async function loadUpdateHistory(reset=false){
+ if(updateHistoryLoading)return;
+ if(reset){updateHistoryPage=0;updateHistoryDone=false;updateHistoryLoaded=false;$('updateEntries').textContent=''}
+ if(updateHistoryDone)return;
+ updateHistoryLoading=true;
+ $('updatesRefresh').disabled=true;$('updatesMore').disabled=true;
+ $('updateStatus').textContent=updateHistoryPage?'Loading older game updates…':'Loading game updates from GitHub…';
+ try{
+  const nextPage=updateHistoryPage+1,response=await fetch(UPDATE_HISTORY_URL+'?path=index.html&per_page='+UPDATE_PAGE_SIZE+'&page='+nextPage,{headers:{Accept:'application/vnd.github+json'}});
+  if(!response.ok)throw new Error('GitHub returned HTTP '+response.status+'.');
+  const commits=await response.json();if(!Array.isArray(commits))throw new Error('GitHub returned an unexpected response.');
+  if(!commits.length){updateHistoryDone=true;updateHistoryLoaded=true;$('updateStatus').textContent=updateHistoryPage?'All game updates loaded.':'No game updates were found.';$('updatesMore').hidden=true;return}
+  commits.forEach(commit=>{if(commit&&typeof commit.sha==='string'&&commit.commit&&typeof commit.commit.message==='string')appendUpdate(commit)});
+  updateHistoryPage=nextPage;updateHistoryLoaded=true;updateHistoryDone=commits.length<UPDATE_PAGE_SIZE;
+  $('updateStatus').textContent=$('updateEntries').children.length+' game updates loaded.';
+  $('updatesMore').hidden=updateHistoryDone;
+ }catch(error){
+  console.error('Could not load game update history:',error);
+  $('updateStatus').textContent='Could not load update history: '+(error instanceof Error?error.message:'Unknown error')+' Use Refresh to try again.';
+  $('updatesMore').hidden=updateHistoryPage===0;
+ }finally{
+  updateHistoryLoading=false;$('updatesRefresh').disabled=false;$('updatesMore').disabled=false;
+ }
+}
 const TUTORIAL=[
  {title:'Move around',body:'Use the movement keys shown in Settings to move around. Combine keys to move diagonally. Keep moving to make yourself harder to hit.',mobileBody:'Drag the left on-screen joystick to move. Push it farther from its center to steer; release it to stop. Keep moving to make yourself harder to hit.'},
  {title:'Aim your ship',body:'Move the mouse over the arena to aim. Your ship always faces the pointer, so point toward an opponent before firing.',mobileBody:'Drag the right on-screen joystick in the direction you want to aim. Your ship turns toward that direction.'},
@@ -1648,9 +1715,13 @@ $('bctrl').onclick=()=>panel('devicePrompt');
 $('bsettings').onclick=()=>{renderSettings();panel('settings')};
 $('bboss').onclick=openBossIndex;
 $('bstats').onclick=renderStats;
+$('bupdates').onclick=()=>{panel('updates');if(!updateHistoryLoaded)loadUpdateHistory()};
+$('updatesRefresh').onclick=()=>loadUpdateHistory(true);
+$('updatesMore').onclick=()=>loadUpdateHistory();
 $('settingsClose').onclick=()=>panel('menu');
 $('bossIndexClose').onclick=()=>panel('menu');
 $('statsClose').onclick=()=>panel('menu');
+$('updatesClose').onclick=()=>panel('menu');
 $('settingControls').onclick=()=>panel('devicePrompt');
 $('bdaily').onclick=startDaily;
 $('sensitivity').oninput=()=>{
