@@ -84,6 +84,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 .achievement-card span{display:block;margin-top:6px;color:#6a70a0;font-size:10px}
 .achievement-card.unlocked span{color:#3dff8a}
 #menu .row3 #bupdates{font-size:9px;letter-spacing:.1px;padding:8px 4px;white-space:nowrap}
+.update-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.update-heading h2{margin:0;text-align:left}
+.update-heading button{padding:7px 9px;font-size:10px;letter-spacing:.5px;white-space:nowrap}
 #updateEntries{display:flex;flex-direction:column;gap:8px;text-align:left}
 .update-entry{padding:10px;background:#090914;border:1px solid #2b2b5a;border-radius:5px}
 .update-entry summary{cursor:pointer;color:var(--c);font-size:13px;font-weight:700;line-height:1.4}
@@ -226,12 +229,11 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
   <button id="statsClose" class="m" style="margin-top:14px">Back to menu</button>
 </div>
 <div id="updates" class="panel big">
-  <h2>Update History</h2>
+  <div class="update-heading"><h2>Update History</h2><button id="updatesClose" class="sm" aria-label="Back to menu">Back</button></div>
   <p class="hint">Recent changes to the game from GitHub. Click a commit title to read its summary.</p>
   <p id="updateStatus" role="status" aria-live="polite"></p>
   <div id="updateEntries"></div>
   <div class="row" style="justify-content:center;margin-top:12px"><button id="updatesRefresh" class="sm">Refresh</button><button id="updatesMore" class="sm" hidden>Load older</button></div>
-  <button id="updatesClose" class="m" style="margin-top:12px">Back to menu</button>
 </div>
 <div id="achievementToast" role="status" aria-live="polite"></div>
 <div id="fpsReadout" aria-live="off"></div>
