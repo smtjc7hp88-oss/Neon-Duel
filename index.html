@@ -117,6 +117,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 #aimPad:after{content:"AIM + FIRE"}
 .touchKnob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border:2px solid #dff;border-radius:50%;background:rgba(0,240,255,.36);pointer-events:none;transform:translate(0,0)}
 #aimPad .touchKnob{border-color:#ffd8fa;background:rgba(255,43,214,.36)}
+#mobileExit{position:absolute;left:39px;bottom:164px;width:82px;height:58px;padding:4px;border:2px solid #8890c0;border-radius:14px;background:rgba(13,13,28,.88);color:#dff;font-size:11px;letter-spacing:.5px;pointer-events:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#mobileExit:active{background:#24243e;color:#fff}
 #abilityBtn{position:absolute;right:39px;bottom:164px;width:82px;height:58px;padding:4px;border:2px solid var(--m);border-radius:14px;background:rgba(35,8,42,.8);color:#fff;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 #abilityBtn small{display:block;font-size:9px;letter-spacing:1px;color:#ffafea}
 #abilityBtn b{display:block;overflow:hidden;text-overflow:ellipsis;font-size:12px;letter-spacing:.5px}
@@ -269,6 +271,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 <div id="touchControls">
   <div id="movePad" class="touchPad" aria-label="Move joystick"><span class="touchKnob"></span></div>
   <div id="aimPad" class="touchPad" aria-label="Aim and fire joystick"><span class="touchKnob"></span></div>
+  <button id="mobileExit" type="button" aria-label="Return to main menu">MENU</button>
   <button id="abilityBtn" aria-label="Activate ship ability"><small>ABILITY</small><b id="abilityName">Dash</b></button>
 </div>
 <div id="rotateHint">Rotate to landscape for the best view</div>
@@ -1964,6 +1967,7 @@ $('loginClose').onclick=()=>panel(U?'menu':'devicePrompt');
 $('cloudSignIn').onclick=signInCloud;
 $('cloudSignUp').onclick=signUpCloud;
 $('cloudSignOut').onclick=signOutCloud;
+$('mobileExit').onclick=()=>toMenu('');
 $('settingControls').onclick=()=>panel('devicePrompt');
 $('bdaily').onclick=startDaily;
 $('sensitivity').oninput=()=>{
