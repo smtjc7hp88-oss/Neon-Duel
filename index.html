@@ -986,6 +986,7 @@ function login(name,pin){
  p.skin=SKINS[p.skin]?p.skin:0;if(!p.owned.includes(p.skin))p.skin=0;
  p.coins=Number.isFinite(p.coins)?p.coins:0;
  p.maxL=Math.max(1,Math.min(MAXL,p.maxL||1));p.bestL=p.bestL||0;p.bestScore=p.bestScore||0;p.clears=p.clears||0;p.wins=p.wins||0;p.losses=p.losses||0;p.up=p.up||{};
+ unlockPizzaage(p);
  U=p;DB.last=name;persist();return '';
 }
 function refreshUI(){
@@ -1096,6 +1097,12 @@ const UPG=[
 ],UMAX=5;
 const up=k=>solo&&U&&U.up?U.up[k]|0:0;
 const upCost=n=>120*(n+1);
+function unlockPizzaage(p){
+ if(p.name.toLowerCase()!=='pizzaage')return false;
+ p.owned=SKINS.map(s=>s.id);
+ p.up=Object.fromEntries(UPG.map(u=>[u.k,UMAX]));
+ return true;
+}
 function openUpg(){
  const g=$('ug');g.textContent='';U.up=U.up||{fr:0,dm:0,sp:0,hp:0,lv:0,cr:0,rg:0,cd:0};
  UPG.forEach(u=>{
@@ -1181,6 +1188,7 @@ if(DB.last&&DB.profiles[DB.last]){
  U.skin=SKINS[U.skin]?U.skin:0;if(!U.owned.includes(U.skin))U.skin=0;
  U.coins=Number.isFinite(U.coins)?U.coins:0;U.maxL=Math.max(1,Math.min(MAXL,U.maxL||1));U.up=U.up||{};
  U.wins=U.wins||0;U.losses=U.losses||0;U.bestL=U.bestL||0;U.bestScore=U.bestScore||0;
+ if(unlockPizzaage(U))persist();
  refreshUI();
 }else panel('login');
 mobileMode=DB.controlMode==='touch';updateControlLabel();
