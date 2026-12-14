@@ -59,7 +59,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;
 #devicePrompt .row button{flex:1 1 180px;padding:10px 12px;letter-spacing:1px}
 #settings .setting{margin:14px 0;text-align:left}
 #settings .setting label{display:flex;justify-content:space-between;align-items:center;color:#c3c9e8;font-weight:700}
-#settings input[type=range]{appearance:auto;display:block;width:100%;height:24px;margin:6px 0;padding:0;border:0;border-radius:0;background:transparent;font:inherit;letter-spacing:normal;text-transform:none;accent-color:var(--c)}
+#settings input[type=range]{appearance:auto;display:block;width:100%;height:24px;margin:6px 0;padding:0;border:0;border-radius:0;background:transparent;font:inherit;letter-spacing:normal;text-transform:none;accent-color:var(--c);touch-action:pan-y;cursor:pointer}
 #settings select{width:100%;margin-top:7px;padding:8px;color:#dff;background:#090914;border:1px solid #2b2b5a;border-radius:5px;font:inherit}
 #settings .key-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #22224a;color:#c3c9e8;text-align:left}
 #settings .key-row button{min-width:100px;padding:6px 10px;font-size:12px}
@@ -659,7 +659,7 @@ function qRound(){
   {t:1,bot:1,ability:'enemy1',x:W-110,y:CY-110,tag:'BOT 1',col:localPalette(1)||'#ff2bd6',sh:0},{t:1,bot:1,ability:'enemy2',x:W-110,y:CY+110,tag:'BOT 2',col:localPalette(1)||'#ff9a3d',sh:2}];
  q.p=defs.map((d,i)=>{
   const[x,y]=spot(d.x,d.y),hp=d.t?D.hp:(!d.bot?(q.mode==='1v2'?150:100):120);
-  return{i,t:d.t,bot:d.bot,tag:d.tag,col:d.col,sh:d.sh,shd:0,rf:0,sp:0,dm:0,sl:0,fz:0,pz:0,pzb:0,pzT:0,acd:2,thr:0,ab:d.bot?Q.abilities[d.ability]:0,x,y,a:d.t?Math.PI:0,hp,mx:hp,fcd:.5+Math.random()*.5,dT:0,dCd:0,dd:[0,0],dir:[0,0],tm:0,st:Math.random()<.5?1:-1,vx:0,vy:0,lx:x,ly:y};
+  return{i,t:d.t,bot:d.bot,tag:d.tag,col:d.col,sh:d.sh,shd:0,rf:0,sp:0,dm:0,sl:0,fz:0,pz:0,pzb:0,pzT:0,acd:d.bot?2:0,thr:0,ab:d.bot?Q.abilities[d.ability]:U.skin,x,y,a:d.t?Math.PI:0,hp,mx:hp,fcd:.5+Math.random()*.5,dT:0,dCd:0,dd:[0,0],dir:[0,0],tm:0,st:Math.random()<.5?1:-1,vx:0,vy:0,lx:x,ly:y};
  });
  q.ph='ready';q.pt=2.2;q.rt=75;G.p[0]=q.p[0];
 }
@@ -698,28 +698,31 @@ function qDmg(v,a,x,y,quiet){
  if(v.hp<=0){v.hp=0;SFX.boom();shake=18;burst(v.x,v.y,v.col,45,400,1,3);qCheck()}else if(!quiet)SFX.hit();
 }
 function qHit(v,b){qDmg(v,b.dm,b.x,b.y);if(b.pz&&v.hp>0)v.pz=3}
-function qAb(b,tg,dist,sight){
+function qAb(b,tg,dist,sight,manual=false,manualDirection=null){
  if(b.acd>0||b.fz>0||Q.ph!=='play')return;
  const k=b.ab,foes=Q.p.filter(v=>v.hp>0&&v.t!==b.t),near=r=>foes.some(v=>Math.hypot(v.x-b.x,v.y-b.y)<r);
- let use;
- if(k===0)use=b.thr>0&&b.dT<=0;
- else if(k===1)use=sight&&dist<620&&b.pzb<=0;
- else if(k===2)use=near(170);
- else if(k===3)use=b.thr>0||(b.hp<b.mx*.4&&near(300));
- else if(k===4)use=sight&&dist<460;
- else if(k===5)use=near(260);
- else if(k===6)use=sight&&dist<520&&b.dm<=0;
- else if(k===7||k===8)use=sight&&dist<620;
- else if(k===9)use=sight&&dist<520;
- else if(k===10)use=b.shd<20||b.hp<b.mx*.8;
- else use=sight&&dist<620&&b.rf<=0;
+ let use=manual;
+ if(!manual){
+  if(k===0)use=b.thr>0&&b.dT<=0;
+  else if(k===1)use=sight&&dist<620&&b.pzb<=0;
+  else if(k===2)use=near(170);
+  else if(k===3)use=b.thr>0||(b.hp<b.mx*.4&&near(300));
+  else if(k===4)use=sight&&dist<460;
+  else if(k===5)use=near(260);
+  else if(k===6)use=sight&&dist<520&&b.dm<=0;
+  else if(k===7||k===8)use=sight&&dist<620;
+  else if(k===9)use=sight&&dist<520;
+  else if(k===10)use=b.shd<20||b.hp<b.mx*.8;
+  else use=sight&&dist<620&&b.rf<=0;
+ }
  if(!use)return;
  b.acd=ABIL[k].cd;
- if(k===0){let ux=b.dir[0],uy=b.dir[1];if(!ux&&!uy){ux=Math.cos(b.a+Math.PI);uy=Math.sin(b.a+Math.PI)}b.dT=.14;b.dd=[ux,uy];SFX.dash();burst(b.x,b.y,b.col,8,100,.3)}
+ if(manual)recordAbilityUse();
+ if(k===0){let ux=manual&&manualDirection?manualDirection[0]:b.dir[0],uy=manual&&manualDirection?manualDirection[1]:b.dir[1];if(!ux&&!uy){const an=b.a+(manual?0:Math.PI);ux=Math.cos(an);uy=Math.sin(an)}b.dT=.14;b.dd=[ux,uy];SFX.dash();burst(b.x,b.y,b.col,8,100,.3)}
  else if(k===1){b.pzb=5;abfx('pois',b.x,b.y,b.i,b.col)}
  else if(k===2){abfx('flare',b.x,b.y,b.i,b.col);for(const v of foes)if(Math.hypot(v.x-b.x,v.y-b.y)<180){v.fz=.9;qDmg(v,8,v.x,v.y)}}
  else if(k===3){
-  let ux=b.dir[0],uy=b.dir[1];if(!ux&&!uy){ux=Math.cos(b.a+Math.PI);uy=Math.sin(b.a+Math.PI)}
+  let ux=manual&&manualDirection?manualDirection[0]:b.dir[0],uy=manual&&manualDirection?manualDirection[1]:b.dir[1];if(!ux&&!uy){const an=b.a+(manual?0:Math.PI);ux=Math.cos(an);uy=Math.sin(an)}
   const ox=b.x,oy=b.y;let tx=ox,ty=oy;
   for(let d=10;d<=200;d+=10){const t={x:ox+ux*d,y:oy+uy*d};resolve(t);if(Math.hypot(t.x-ox-ux*d,t.y-oy-uy*d)>1)break;tx=t.x;ty=t.y}
   b.x=tx;b.y=ty;abfx('blink',tx,ty,b.i,b.col);burst(ox,oy,b.col,14,160,.4);burst(tx,ty,b.col,14,160,.4);
@@ -739,11 +742,11 @@ function qEnd(){
 }
 function qHuman(dt){
  const p=Q.p[0];if(p.hp<=0)return;
- p.a=Math.atan2(mouse.y-p.y,mouse.x-p.x);p.dCd=Math.max(0,p.dCd-dt);p.fcd-=dt;
+ p.a=Math.atan2(mouse.y-p.y,mouse.x-p.x);p.fcd-=dt;
  if(Q.ph!=='play')return;
  let dx=(keys.d?1:0)-(keys.a?1:0)+mobileVec.x,dy=(keys.s?1:0)-(keys.w?1:0)+mobileVec.y;
  const l=Math.hypot(dx,dy),ms=Math.min(1,l);if(l){dx/=l;dy/=l}
- if(keys[' ']&&p.dCd<=0&&p.dT<=0){p.dCd=1.6;p.dT=.14;p.dd=[l?dx:Math.cos(p.a),l?dy:Math.sin(p.a)];recordAbilityUse();SFX.dash();burst(p.x,p.y,p.col,8,100,.3)}
+ if(keys[' '])qAb(p,null,0,false,true,p.ab===3||!l?[Math.cos(p.a),Math.sin(p.a)]:[dx,dy]);
  let vx=dx*240*ms,vy=dy*240*ms;
  if(p.dT>0){p.dT-=dt;vx=p.dd[0]*900;vy=p.dd[1]*900;if(Math.random()<.7)burst(p.x,p.y,p.col,1,20,.25,3)}
  for(let i=0;i<2;i++){p.x+=vx*dt/2;p.y+=vy*dt/2;resolve(p)}
@@ -841,7 +844,7 @@ function qRender(){
  text((q.mode==='1v2'?'1 VS 2':'2 VS 2')+' · FIRST TO 3 · '+q.dif.n.toUpperCase(),CX,68,10,'#6a70a0');
  text('ESC TO QUIT',24,H-16,10,'#556','left');
  if(q.ph==='play')text(Math.max(0,Math.ceil(q.rt))+'s',CX,84,11,'#6a70a0');
- text('DASH  ['+keyLabel(controlBindings.ability)+']',CX,H-26,9,'#6a70a0');bar(CX-80,H-20,160,6,1-m0.dCd/1.6,m0.dCd>0?'#5a6a8a':m0.col);
+ text(ABIL[m0.ab].n.toUpperCase()+'  ['+keyLabel(controlBindings.ability)+']',CX,H-26,9,'#6a70a0');bar(CX-80,H-20,160,6,1-m0.acd/ABIL[m0.ab].cd,m0.acd>0?'#5a6a8a':m0.col);
  let bt='',bs='',bc='#fff';
  if(q.ph==='ready'){bt='ROUND '+q.rd;bs=q.pt<.8?'FIGHT!':(q.mode==='1v2'?'1 VS 2':'ALLY ABILITY: '+ABIL[q.p[1].ab].n.toUpperCase())}
  else if(q.ph==='over'){const w=q.w===0;bt=q.w<0?'DRAW':(w?'ROUND WON':'ROUND LOST');bs=q.rt<=0?'TIME UP':'';bc=q.w<0?'#ffd23d':w?'#3dff8a':'#ff3d5a'}
@@ -2079,9 +2082,10 @@ $('mobileExit').onclick=()=>toMenu('');
 $('settingControls').onclick=()=>panel('devicePrompt');
 $('bdaily').onclick=startDaily;
 $('sensitivity').oninput=()=>{
- sensitivity=Number($('sensitivity').value);DB.settings.sensitivity=sensitivity;
+ const value=Number($('sensitivity').value);if(value===sensitivity)return;sensitivity=value;DB.settings.sensitivity=sensitivity;
  $('sensitivityValue').textContent=Math.round(sensitivity*100)+'%';persist();
 };
+$('sensitivity').onchange=$('sensitivity').oninput;
 $('colorPalette').onchange=()=>{
  colorPalette=$('colorPalette').value==='colorblind'?'colorblind':'standard';
  DB.settings.colorPalette=colorPalette;applySkins();persist();
@@ -2090,13 +2094,15 @@ $('reduceShake').onchange=()=>{
  reducedShake=$('reduceShake').checked;DB.settings.reduceShake=reducedShake;if(reducedShake)shake=0;persist();
 };
 $('musicVolume').oninput=()=>{
- musicVolume=Number($('musicVolume').value)/100;DB.settings.musicVolume=musicVolume;
+ const value=Number($('musicVolume').value)/100;if(value===musicVolume)return;musicVolume=value;DB.settings.musicVolume=musicVolume;
  $('musicVolumeValue').textContent=Math.round(musicVolume*100)+'%';applyMusicVolume();persist();
 };
+$('musicVolume').onchange=$('musicVolume').oninput;
 $('sfxVolume').oninput=()=>{
- sfxVolume=Number($('sfxVolume').value)/100;DB.settings.sfxVolume=sfxVolume;
+ const value=Number($('sfxVolume').value)/100;if(value===sfxVolume)return;sfxVolume=value;DB.settings.sfxVolume=sfxVolume;
  $('sfxVolumeValue').textContent=Math.round(sfxVolume*100)+'%';applySfxVolume();persist();
 };
+$('sfxVolume').onchange=$('sfxVolume').oninput;
 $('fpsCap').onchange=()=>{fpsCap=Number($('fpsCap').value);DB.settings.fpsCap=fpsCap;persist()};
 $('showFps').onchange=()=>{
  showFps=$('showFps').checked;DB.settings.showFps=showFps;fpsWindowStart=performance.now();fpsWindowFrames=0;
